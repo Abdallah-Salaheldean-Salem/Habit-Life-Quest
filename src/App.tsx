@@ -79,6 +79,9 @@ import WelcomeBack from './components/WelcomeBack';
 import WeeklyRecap from './components/WeeklyRecap';
 import LegendCard from './components/LegendCard';
 import ChapterMoment from './components/ChapterMoment';
+import JourneyCard from './components/JourneyCard';
+import OathMoment from './components/OathMoment';
+import { JOURNEY, journeyState, oathTrack, closestTrack } from './utils/journey';
 import { legendFor, legendStats, legendProgress, legendEvents, LegendTiers, Tier } from './utils/legends';
 import { resolveLook } from './data/classHeroes';
 import {
@@ -824,21 +827,53 @@ export default function App() {
 
   // Hero legend: each default hero's three upgrades, derived from the ledger.
   const lookId = resolveLook(userClass, heroLook).id;
-  const legend = useMemo(() => {
+  // The Starting Fire (first-week journey), also derived from the ledger. Its
+  // Oath grants the closest legend upgrade its first piece.
+  const journey = useMemo(() => journeyState(ledger, currentMockDate), [ledger, currentMockDate]);
+  const { legend, grantTrack } = useMemo(() => {
     const l = legendFor(lookId);
-    return l ? legendProgress(l, legendStats(ledger, currentMockDate, quests)) : null;
-  }, [lookId, ledger, currentMockDate, quests]);
+    if (!l) return { legend: null, grantTrack: null };
+    const stats = legendStats(ledger, currentMockDate, quests);
+    const sworn = oathTrack(l, ledger, quests, journey);
+    return {
+      legend: legendProgress(l, stats, sworn),
+      grantTrack: sworn ?? closestTrack(legendProgress(l, stats)),
+    };
+  }, [lookId, ledger, currentMockDate, quests, journey]);
   const legendTiers = legend?.tiers ?? null;
+  const heroFire = hasCreatedCharacter ? journey.fire : 0;
 
   // Legend moments: a new chapter gets the full-screen moment, a single
   // upgrade gets a toast. Progress is remembered per look as the highest tiers
   // seen, so first sight of an old history (or an undo and redo) stays quiet.
   const [chapterMoment, setChapterMoment] = useState(false);
+  const [oathMoment, setOathMoment] = useState(false);
   useEffect(() => {
-    if (!legend || !hasCreatedCharacter || isSyncing) return;
+    if (!hasCreatedCharacter || isSyncing) return;
     // Wait for loading and any cloud merge to settle: on boot the app briefly
     // runs with placeholder state, which must neither be celebrated nor saved.
     const timer = setTimeout(() => {
+      // The Starting Fire first: its steps outrank a legend toast, and the
+      // Oath's own moment covers the piece it grants.
+      let journeyCelebrated = false;
+      try {
+        const JKEY = 'habitquest:journey-seen';
+        const raw = localStorage.getItem(JKEY);
+        const seen = raw === null ? null : Number(raw);
+        if (seen === null || journey.step > seen) localStorage.setItem(JKEY, String(journey.step));
+        if (seen !== null && journey.step > seen) {
+          journeyCelebrated = true;
+          if (journey.step >= JOURNEY.length) setOathMoment(true);
+          else {
+            const s = JOURNEY[journey.step - 1];
+            showToast(`🔥 ${s.title} — ${s.reward}`);
+            playSfx('seal');
+          }
+        }
+      } catch {
+        /* storage unavailable: skip the journey fanfare */
+      }
+      if (!legend) return;
       const KEY = `habitquest:legend-seen:${legend.legend.lookId}`;
       let prev: LegendTiers | null = null;
       try {
@@ -854,7 +889,9 @@ export default function App() {
       } catch {
         /* ignore */
       }
-      if (events.some((e) => e.type === 'chapter')) {
+      if (journeyCelebrated) {
+        /* already celebrated above */
+      } else if (events.some((e) => e.type === 'chapter')) {
         setChapterMoment(true);
       } else {
         const piece = events.find((e) => e.type === 'piece');
@@ -866,7 +903,7 @@ export default function App() {
     }, 900);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [legend?.legend.lookId, legend?.tiers.join(','), hasCreatedCharacter, isSyncing]);
+  }, [legend?.legend.lookId, legend?.tiers.join(','), journey.step, hasCreatedCharacter, isSyncing]);
 
   const renderBountyBadge = (q: Quest) =>
     bountyQuest?.id === q.id ? (
@@ -2845,6 +2882,10 @@ export default function App() {
                 </div>
               </div>
 
+              {hasCreatedCharacter && journey.show && (
+                <JourneyCard journey={journey} legend={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} />
+              )}
+
               {/* DAY / NIGHT RITUALS — shown above both views so the active
                   ritual is front-and-center: Dawn before 9 AM, Campfire after 8 PM. */}
               {(() => {
@@ -3366,7 +3407,7 @@ export default function App() {
 
             {/* CHRONICLE PANEL (with the weekly recap above it) */}
             <div className={`order-8 lg:order-none ${show('character')}`}>
-              <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} />
+              <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} />
               <WeeklyRecap ledger={ledger} todayStr={currentMockDate} shieldsEarnedOn={shields.earnedOn} />
               <Chronicle ledger={ledger} todayStr={currentMockDate} shieldedDates={shields.shieldedDates} shieldBank={shields.bank} />
             </div>
@@ -3411,8 +3452,11 @@ export default function App() {
         </Suspense>
       )}
 
+      {oathMoment && (
+        <OathMoment progress={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} onClose={() => setOathMoment(false)} />
+      )}
       {chapterMoment && legend && (
-        <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} onClose={() => setChapterMoment(false)} />
+        <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} onClose={() => setChapterMoment(false)} />
       )}
 
       {welcomeDays > 0 && (
@@ -3422,6 +3466,7 @@ export default function App() {
           userClass={userClass}
           heroLook={heroLook}
           tiers={legendTiers}
+          fire={heroFire}
           level={levelProgress.level}
           quest={comebackQuest(quests, bountyQuest)}
           isBounty={!!bountyQuest && comebackQuest(quests, bountyQuest)?.id === bountyQuest.id}
