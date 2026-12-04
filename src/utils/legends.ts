@@ -383,10 +383,15 @@ export interface LegendProgress {
   chapter: Tier;
 }
 
-export function legendProgress(legend: Legend, stats: LegendStats): LegendProgress {
-  const tracks = legend.tracks.map((track) => {
+/**
+ * `granted` is an upgrade guaranteed at least its first piece (the first-week
+ * Oath, see utils/journey).
+ */
+export function legendProgress(legend: Legend, stats: LegendStats, granted: number | null = null): LegendProgress {
+  const tracks = legend.tracks.map((track, i) => {
     const value = metricValue(track.metric, stats);
-    const tier = tierFor(value, track.steps);
+    const earned = tierFor(value, track.steps);
+    const tier = (i === granted ? Math.max(1, earned) : earned) as Tier;
     return { track, tier, value, next: tier < 3 ? track.steps[tier as 0 | 1 | 2] : null };
   }) as [TrackProgress, TrackProgress, TrackProgress];
   const tiers = tracks.map((t) => t.tier) as LegendTiers;

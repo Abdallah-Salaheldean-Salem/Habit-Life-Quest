@@ -20,6 +20,7 @@ export default function ClassHero({
   cls,
   look,
   tiers,
+  fire = 0,
   bust = false,
   idle = false,
   backdrop = true,
@@ -31,6 +32,8 @@ export default function ClassHero({
   look?: string | null;
   /** Legend progress for this look; omit to draw the classic art. */
   tiers?: LegendTiers | null;
+  /** The Starting Fire beside the hero: 0 none, 1 ember, 2 flame (see utils/journey). */
+  fire?: 0 | 1 | 2;
   bust?: boolean;
   idle?: boolean;
   /** Draw the coloured glow, rays and ground behind the hero. */
@@ -108,6 +111,23 @@ export default function ClassHero({
           </>
         )}
       </g>
+      {fire > 0 && (
+        <g data-fire={fire}>
+          <circle cx="22" cy="160" r={fire === 2 ? 15 : 9} fill="#f97316" opacity=".14" />
+          <path d="M11 172 L33 165 M11 165 L33 172" stroke="#3b2a1a" strokeWidth="3" strokeLinecap="round" />
+          <ellipse cx="22" cy="168" rx="7" ry="2.6" fill="#f97316" opacity=".85" filter={`url(#${ids.glow})`} />
+          {fire === 2 ? (
+            <>
+              <path className="hq-flicker" d="M22 146 Q30 157 28 163 Q26 169 22 169 Q17 169 16 163 Q15 156 22 146Z" fill="#f97316" filter={`url(#${ids.glow})`} />
+              <path d="M22 154 Q26 160 25.5 164 Q24 168 22 168 Q19.5 168 19 164.5 Q18.5 159 22 154Z" fill="#fde68a" />
+              <circle className="hq-twinkle" cx="18" cy="140" r=".8" fill="#fde68a" />
+              <circle className="hq-twinkle" cx="27" cy="136" r=".7" fill="#fdba74" style={{ animationDelay: '.8s' }} />
+            </>
+          ) : (
+            <circle className="hq-twinkle" cx="20" cy="164" r=".8" fill="#fde68a" />
+          )}
+        </g>
+      )}
     </svg>
   );
 }
