@@ -826,8 +826,8 @@ export default function App() {
   const lookId = resolveLook(userClass, heroLook).id;
   const legend = useMemo(() => {
     const l = legendFor(lookId);
-    return l ? legendProgress(l, legendStats(ledger, currentMockDate)) : null;
-  }, [lookId, ledger, currentMockDate]);
+    return l ? legendProgress(l, legendStats(ledger, currentMockDate, quests)) : null;
+  }, [lookId, ledger, currentMockDate, quests]);
   const legendTiers = legend?.tiers ?? null;
 
   // Legend moments: a new chapter gets the full-screen moment, a single

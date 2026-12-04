@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { LedgerEntry, StatType } from '../types';
+import { LedgerEntry, Quest, StatType } from '../types';
 import { getStatRank, getDaysAgoStr, getMonday } from './logic';
 import { computeShields } from './shields';
 
@@ -26,7 +26,9 @@ export type Metric =
   | { kind: 'quests'; stat: StatType }
   | { kind: 'streak' }
   | { kind: 'perfectWeeks' }
-  | { kind: 'reflections' };
+  | { kind: 'reflections' }
+  /** Dawn Ritual steps completed. */
+  | { kind: 'dawn' };
 
 export interface Track {
   id: string;
@@ -143,6 +145,125 @@ export const LEGENDS: Legend[] = [
       { id: 'songs', label: 'Songs', metric: quests('hobby'), steps: COUNTS, names: ['A First Song', 'Notes in the Air', 'Gold-stitched Cape', 'A Sky of Song'] },
     ],
   },
+  {
+    lookId: 'ronin',
+    title: 'The Masterless Road',
+    stat: 'body',
+    chapters: ['Wanderer', 'Ashigaru', 'Samurai', 'Shogun'],
+    lines: [
+      'A sword and a straw hat. Nothing else.',
+      'Takes a place in the ranks. Iron on the chest.',
+      'Sworn to a code. The blade remembers it.',
+      'Commands the field. His banner flies.',
+    ],
+    tracks: [
+      { id: 'helm', label: 'Helm', metric: STREAK, steps: DAYS, names: ["Wanderer's Kasa", 'Ashigaru Jingasa', 'Crescent Kabuto', 'Shogun Kabuto'] },
+      { id: 'armour', label: 'Armour', metric: WEEKS, steps: PERFECT, names: ['Travelling Kimono', 'Ashigaru Do', 'Samurai O-yoroi', 'Shogun Regalia'] },
+      { id: 'blade', label: 'Blade', metric: rank('body'), steps: RANKS, names: ['Plain Katana', 'Tempered Katana', 'Rune-etched Katana', 'Soulblade “Dawnbreaker”'] },
+    ],
+  },
+  {
+    lookId: 'dragon-slayer',
+    title: 'The Long Hunt',
+    stat: 'body',
+    chapters: ['Hunter', 'Tracker', 'Slayer', 'Dragonbane'],
+    lines: [
+      "A borrowed greatsword and a hunter's patience.",
+      'Claws on a cord at the throat. The trail is getting warmer.',
+      'Horns on the helm. The blade, reforged from scale.',
+      "A dragon's skull for a pauldron. Its wings for a cloak.",
+    ],
+    tracks: [
+      { id: 'blade', label: 'Blade', metric: rank('body'), steps: RANKS, names: ['Borrowed Greatsword', 'Notched Greatsword', 'Scale-forged Blade', 'Emberfang'] },
+      { id: 'trophies', label: 'Trophies', metric: STREAK, steps: DAYS, names: ['No Trophies Yet', 'Claw Cord', 'Dragon Horns', 'Dragon Skull'] },
+      { id: 'cloak', label: 'Cloak', metric: WEEKS, steps: PERFECT, names: ["Hunter's Cloak", 'Weathered Cloak', 'Scaled Cloak', 'Dragonwing Cloak'] },
+    ],
+  },
+  {
+    lookId: 'sun-paladin',
+    title: 'The Dawn Vigil',
+    stat: 'body',
+    chapters: ['Acolyte', 'Templar', 'Paladin', 'Dawnbringer'],
+    lines: [
+      'A plain tabard and a wooden mallet. Up before the sun.',
+      'The first spark of dawn behind you. Iron in hand.',
+      'The sunburst rises. The sigil on your chest burns gold.',
+      'A second sun at your back. The maul carries the morning.',
+    ],
+    tracks: [
+      { id: 'hammer', label: 'Hammer', metric: rank('body'), steps: RANKS, names: ['Wooden Mallet', 'Iron Hammer', 'Warhammer of Dawn', 'Maul of Morning'] },
+      { id: 'sunburst', label: 'Sunburst', metric: STREAK, steps: DAYS, names: ['Before Dawn', 'First Spark', 'The Sunburst', 'The Second Sun'] },
+      { id: 'sigil', label: 'Sigil', metric: { kind: 'dawn' }, steps: [10, 50, 150], names: ['Plain Tabard', 'Sun Outline', 'Golden Sun', 'Radiant Sigil'] },
+    ],
+  },
+  {
+    lookId: 'archmage',
+    title: 'The Unwritten Library',
+    stat: 'mind',
+    chapters: ['Apprentice', 'Adept', 'Magister', 'Archon'],
+    lines: [
+      'An oak staff, a hood, one borrowed book.',
+      'The first crystal answers. A tome chained at the hip.',
+      'Stars stitched into the robe. A tome that reads itself.',
+      'Three tomes in orbit. The staff holds the first light.',
+    ],
+    tracks: [
+      { id: 'staff', label: 'Staff', metric: rank('mind'), steps: RANKS, names: ['Oak Staff', 'Crystal Staff', 'Orb of Insight', 'Staff of First Light'] },
+      { id: 'tomes', label: 'Tomes', metric: quests('mind'), steps: COUNTS, names: ['One Borrowed Book', 'Chained Tome', 'The Reading Tome', 'Three Tomes in Orbit'] },
+      { id: 'robes', label: 'Robes', metric: WEEKS, steps: PERFECT, names: ['Apprentice Hood', "Adept's Hat", 'Star-stitched Robes', 'Constellation Robes'] },
+    ],
+  },
+  {
+    lookId: 'staff-ascetic',
+    title: 'The Hundred Forms',
+    stat: 'spirit',
+    chapters: ['Initiate', 'Adept', 'Master', 'Grandmaster'],
+    lines: [
+      'A wooden staff and a white sash. The first of a hundred forms.',
+      'Iron bands on the staff, a brown sash. Two spirit flames answer.',
+      'Jade-capped staff, the black sash. The flames gather round.',
+      'The staff turns to gold, the sash to light. Six flames orbit.',
+    ],
+    tracks: [
+      { id: 'staff', label: 'Staff', metric: rank('spirit'), steps: RANKS, names: ['Wrapped Staff', 'Iron-banded Staff', 'Jade-capped Staff', 'Golden Staff'] },
+      { id: 'flames', label: 'Flames', metric: quests('spirit'), steps: COUNTS, names: ['No Flames Yet', 'Two Flames', 'Four Flames', 'Six in Orbit'] },
+      { id: 'sash', label: 'Sash', metric: STREAK, steps: DAYS, names: ['White Sash', 'Brown Sash', 'Black Sash', 'Sash of Light'] },
+    ],
+  },
+  {
+    lookId: 'merchant-king',
+    title: 'The Crown of Trade',
+    stat: 'career',
+    chapters: ['Merchant', 'Lord of Coin', 'King', 'Emperor of Trade'],
+    lines: [
+      'A tarnished crown and an iron key. A small kingdom of stalls.',
+      'The crown polished, one jewel. Ermine at the collar.',
+      'Three jewels. The key turns gold in his hand.',
+      'Five jewels and a long train. Behind him, the vault stands open.',
+    ],
+    tracks: [
+      { id: 'crown', label: 'Crown', metric: rank('career'), steps: RANKS, names: ['Tarnished Crown', 'Polished Crown', 'Crown of Three Jewels', 'Crown of Five Jewels'] },
+      { id: 'mantle', label: 'Mantle', metric: WEEKS, steps: PERFECT, names: ['Plain Collar', 'Ermine Collar', 'Ermine Mantle', 'Royal Train'] },
+      { id: 'vault', label: 'Key & vault', metric: quests('career'), steps: COUNTS, names: ['Iron Key', 'Silver Key', 'Golden Key', 'The Open Vault'] },
+    ],
+  },
+  {
+    lookId: 'wandering-piper',
+    title: 'The Song That Travels',
+    stat: 'hobby',
+    chapters: ['Busker', 'Minstrel', 'Virtuoso', 'Muse'],
+    lines: [
+      'A reed flute and a patched cloak. One song, one corner.',
+      'A silver flute. The songbirds start to follow.',
+      'The music becomes visible. A crowd gathers.',
+      'Every song calls something into being. The world listens.',
+    ],
+    tracks: [
+      { id: 'flute', label: 'Flute', metric: rank('hobby'), steps: RANKS, names: ['Reed Flute', 'Silver Flute', 'Gilded Flute', 'Flute of the First Song'] },
+      { id: 'cloak', label: 'Cloak', metric: WEEKS, steps: PERFECT, names: ['Patched Cloak', 'Trimmed Cloak', 'Embroidered Cloak', "Performer's Mantle"] },
+      { id: 'following', label: 'Following', metric: quests('hobby'), steps: COUNTS, names: ['A Lone Note', 'Songbirds', 'A Gathering Crowd', 'Spectral Flock'] },
+    ],
+  },
 ];
 
 export function legendFor(lookId: string | null | undefined): Legend | null {
@@ -159,11 +280,15 @@ export interface LegendStats {
   /** Completed Mon–Sun weeks with all seven days active. */
   perfectWeeks: number;
   reflections: number;
+  /** Completions of Dawn Ritual steps (quests in the dawn phase). */
+  dawnRituals: number;
 }
 
 const STATS: StatType[] = ['body', 'mind', 'career', 'spirit', 'hobby'];
 
-export function legendStats(ledger: LedgerEntry[], today: string): LegendStats {
+export function legendStats(ledger: LedgerEntry[], today: string, quests: Quest[] = []): LegendStats {
+  const dawnIds = new Set(quests.filter((q) => q.phase === 'dawn').map((q) => q.id));
+  let dawnRituals = 0;
   const statXp = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<StatType, number>;
   const statQuests = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<StatType, number>;
   const active = new Set<string>();
@@ -175,6 +300,7 @@ export function legendStats(ledger: LedgerEntry[], today: string): LegendStats {
     const kind = e.kind ?? 'full';
     if ((kind === 'full' || kind === 'minimum') && statQuests[e.stat] !== undefined) statQuests[e.stat]++;
     if (kind === 'reflection') reflections++;
+    if ((kind === 'full' || kind === 'minimum') && dawnIds.has(e.questId)) dawnRituals++;
   }
 
   // Longest streak, counting shield-covered days as kept.
@@ -200,7 +326,7 @@ export function legendStats(ledger: LedgerEntry[], today: string): LegendStats {
   }
   const perfectWeeks = [...weeks.values()].filter((n) => n === 7).length;
 
-  return { statXp, statQuests, longestStreak, perfectWeeks, reflections };
+  return { statXp, statQuests, longestStreak, perfectWeeks, reflections, dawnRituals };
 }
 
 export function metricValue(m: Metric, s: LegendStats): number {
@@ -215,6 +341,8 @@ export function metricValue(m: Metric, s: LegendStats): number {
       return s.perfectWeeks;
     case 'reflections':
       return s.reflections;
+    case 'dawn':
+      return s.dawnRituals;
   }
 }
 
@@ -230,6 +358,8 @@ export function metricLabel(m: Metric): string {
       return 'perfect weeks';
     case 'reflections':
       return 'Campfire reflections';
+    case 'dawn':
+      return 'Dawn Ritual steps';
   }
 }
 
