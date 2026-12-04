@@ -38,7 +38,7 @@ describe('legend art', () => {
   });
 
   it('has no art for looks without a legend, and moves the sage’s shadow as he rises', () => {
-    expect(legendArt('ronin', [1, 1, 1])).toBeNull();
+    expect(legendArt('no-such-look', [1, 1, 1])).toBeNull();
     expect(legendGround('floating-sage', [0, 0, 3])!.cy).toBeGreaterThan(legendGround('floating-sage', [0, 0, 0])!.cy);
     expect(legendGround('coin-baron', [0, 0, 0])).toBeNull();
   });

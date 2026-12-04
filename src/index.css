@@ -143,3 +143,13 @@ html.campfire body {
 @media (prefers-reduced-motion: reduce) {
   .hq-spin-slow, .hq-float, .hq-bob, .hq-bob2, .hq-twinkle, .hq-flicker, .hq-pulse { animation: none; }
 }
+/* Legend peek: the next piece materialises out of light */
+.hq-reveal { animation: hq-reveal 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes hq-reveal { 0% { opacity: 0; filter: brightness(3) blur(6px); transform: scale(.94); } 60% { opacity: 1; filter: brightness(1.6) blur(0); } 100% { opacity: 1; filter: none; transform: none; } }
+.hq-shine { position: relative; overflow: hidden; }
+.hq-shine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgba(243,229,171,.35) 50%, transparent 65%); transform: translateX(-100%); animation: hq-shine 2.8s ease-in-out 1.2s infinite; pointer-events: none; }
+@keyframes hq-shine { 0% { transform: translateX(-100%); } 45%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .hq-reveal { animation: none; }
+  .hq-shine::after { animation: none; display: none; }
+}

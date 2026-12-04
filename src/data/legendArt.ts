@@ -6,6 +6,7 @@
 import { LegendTiers } from '../utils/legends';
 import { resolveLook } from './classHeroes';
 import { UserClass } from '../types';
+import { MORE_RENDERERS } from './legendArtMore';
 
 // ---------------------------------------------------------
 // LEGEND ART — the five default heroes drawn at any mix of chapters.
@@ -248,6 +249,7 @@ const RENDERERS: Record<string, (t: LegendTiers) => string> = {
   'floating-sage': sage,
   'coin-baron': baron,
   'lyre-minstrel': minstrel,
+  ...MORE_RENDERERS,
 };
 
 /** Legend markup for a look at the given tiers, or null if the look has no legend yet. */

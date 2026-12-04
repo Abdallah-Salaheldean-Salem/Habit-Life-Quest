@@ -16,14 +16,14 @@ const e = (date: string, over: Partial<LedgerEntry> = {}): LedgerEntry => ({
 const days = (n: number, from = 1, over: Partial<LedgerEntry> = {}) => Array.from({ length: n }, (_, i) => e(getDaysAgoStr(TODAY, from + i), over));
 
 describe('legends data', () => {
-  it('covers the five default looks, each with three distinct upgrades', () => {
-    const defaults = Object.values(CLASS_LOOKS).map((looks) => looks[0].id).sort();
-    expect(LEGENDS.map((l) => l.lookId).sort()).toEqual(defaults);
+  it('covers every look, each with three distinct upgrades', () => {
+    const looks = Object.values(CLASS_LOOKS).flat().map((l) => l.id).sort();
+    expect(LEGENDS.map((l) => l.lookId).sort()).toEqual(looks);
     for (const l of LEGENDS) {
       expect(new Set(l.tracks.map((t) => t.id)).size).toBe(3);
       for (const t of l.tracks) expect(t.steps[0] < t.steps[1] && t.steps[1] < t.steps[2]).toBe(true);
     }
-    expect(legendFor('ronin')).toBeNull();
+    expect(legendFor('no-such-look')).toBeNull();
   });
 });
 
@@ -34,6 +34,13 @@ describe('legend stats', () => {
     expect(s.statQuests.body).toBe(1);
     expect(s.statQuests.spirit).toBe(0);
     expect(s.reflections).toBe(1);
+  });
+
+  it('counts Dawn Ritual steps by looking up which quests are dawn steps', () => {
+    const quests = [{ id: 'd1', phase: 'dawn' }, { id: 'q', phase: undefined }] as never;
+    const ledger = [e(TODAY, { questId: 'd1' }), e(getDaysAgoStr(TODAY, 1), { questId: 'd1', kind: 'minimum' }), e(TODAY, { questId: 'q' })];
+    expect(legendStats(ledger, TODAY, quests).dawnRituals).toBe(2);
+    expect(legendStats(ledger, TODAY).dawnRituals).toBe(0);
   });
 
   it('finds the longest streak, anywhere in history', () => {
