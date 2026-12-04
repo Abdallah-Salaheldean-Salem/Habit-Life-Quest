@@ -19,6 +19,8 @@ export interface SaveStateData {
   customPaths?: CustomPath[];
   deletedIds?: string[];
   liveClock?: boolean;
+  /** Push-reminder hint (see utils/nudge); written by the app, read by hq-push. */
+  nudge?: { line: string; detail?: string; near: number; journey?: boolean } | null;
 }
 
 // ---------------------------------------------------------

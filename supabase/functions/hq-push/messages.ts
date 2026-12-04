@@ -181,6 +181,31 @@ export function weekSummary(save: Json, today: string) {
 
 export const COMEBACK_DAYS = 3;
 
+/**
+ * "Almost unlocked": a line the app works out from the player's legend or
+ * first-week journey (src/utils/nudge.ts) and syncs with the save.
+ */
+export interface Nudge {
+  line: string;
+  detail?: string;
+  /** How close the reward is, 0–1. */
+  near: number;
+  /** A Starting Fire step (always worth naming). */
+  journey?: boolean;
+}
+/** A legend piece is named once it is at least this close. */
+export const NUDGE_NEAR = 0.6;
+
+const cleanText = (v: unknown, max = 140) => (typeof v === 'string' && v.trim() && v.length <= max ? v.trim() : null);
+
+export function cleanNudge(v: Json): Nudge | null {
+  const line = cleanText(v?.line);
+  const near = Number(v?.near);
+  if (!line || !Number.isFinite(near)) return null;
+  const detail = cleanText(v?.detail) ?? undefined;
+  return { line, detail, near: Math.max(0, Math.min(1, near)), journey: v?.journey === true };
+}
+
 /** The reminder for `kind`, or null when there's nothing worth saying (already done). */
 export function buildMessage(kind: Kind, save: Json, today: string): Message | null {
   const tag = `hq-${kind}-${today}`;
@@ -215,6 +240,12 @@ export function buildMessage(kind: Kind, save: Json, today: string): Message | n
   if (kind === 'daily') {
     if (s.activeToday) return null;
     if (comeback) return { title: `Your ${s.hero} waited`, body: `${s.daysAway} days away — no penalty. One small quest starts you again.`, tag };
+    const nudge = cleanNudge(save?.nudge);
+    if (nudge?.journey) return { title: `🔥 ${nudge.line}`, body: nudge.detail ?? 'One quest today keeps the fire going.', tag };
+    if (nudge && nudge.near >= NUDGE_NEAR) {
+      const body = s.streak > 0 ? `One quest keeps your ${s.streak}-day streak alive and gets you closer.` : 'One quest today gets you closer.';
+      return { title: `✦ ${nudge.line}`, body, tag, url: '/?view=legend' };
+    }
     if (s.streak > 0) {
       const shield = s.shieldBank > 0 ? ' 🛡 You have a shield, but tonight you won’t need it.' : '';
       return { title: `🔥 Day ${s.streak + 1} is waiting`, body: `One quest keeps your ${s.streak}-day streak alive.${shield}${levelHint}`, tag };

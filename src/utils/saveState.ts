@@ -4,6 +4,7 @@
  */
 
 import { SCHEMA_VERSION } from './migrate';
+import type { Nudge } from '../../supabase/functions/hq-push/messages';
 import { SaveStateData } from './syncService';
 import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath } from '../types';
 
@@ -31,6 +32,8 @@ export interface SaveFields {
   currentMockDate: string;
   hasCreatedCharacter: boolean;
   syncEmail?: string | null;
+  /** "Almost unlocked" line for push reminders (cloud only; see utils/nudge). */
+  nudge?: Nudge | null;
 }
 
 /**
@@ -81,5 +84,6 @@ export function buildCloudSave(s: SaveFields): SaveStateData {
     liveClock: s.liveClock,
     currentMockDate: s.currentMockDate,
     hasCreatedCharacter: s.hasCreatedCharacter,
+    ...(s.nudge ? { nudge: s.nudge } : {}),
   };
 }
