@@ -94,6 +94,8 @@ import { duelHistory, liveDuel, vowOpen } from './utils/renown';
 import { ArmoryState, EMPTY_ARMORY, cleanArmory, ArmoryProgress, perfectDays as countPerfectDays, renownOf, activeSet, collectionCount, Vow, boonsOf, isCrit, CRIT_FACTOR, wardBonus, fireLevel, isUnlocked } from './utils/armory';
 import { ALL_ARMORY, Slot, itemById } from './data/armory';
 import { JOURNEY, journeyState, oathTrack, closestTrack } from './utils/journey';
+import { buildNudge } from './utils/nudge';
+import type { Nudge } from '../supabase/functions/hq-push/messages';
 import { legendFor, legendStats, legendProgress, legendEvents, LegendTiers, Tier } from './utils/legends';
 import { resolveLook } from './data/classHeroes';
 import {
@@ -476,16 +478,17 @@ export default function App() {
     return () => clearTimeout(t);
   }, [hasCreatedCharacter, isSyncing, ledger, currentMockDate]);
 
-  // Deep link from the Sunday recap notification: /?view=recap.
+  // Deep links from notifications: /?view=recap (Sunday recap), /?view=legend ("almost unlocked").
   useEffect(() => {
     const open = () => {
       const params = new URLSearchParams(window.location.search);
       const view = params.get('view');
-      if (view !== 'recap' && view !== 'quests') return;
+      if (view !== 'recap' && view !== 'legend' && view !== 'quests') return;
       if (view === 'quests') setMainTab('quests');
       else {
         setMainTab('character');
-        setTimeout(() => document.getElementById('weekly-recap')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+        const target = view === 'recap' ? 'weekly-recap' : 'legend-card';
+        setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
       }
       params.delete('view');
       const q = params.toString();
@@ -755,6 +758,9 @@ export default function App() {
   // Debounced: a burst of edits (toggling several quests, typing) collapses
   // into a single trailing write instead of one full-blob upsert per change.
   const pushTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set further down, once the legend and journey are derived; read at push
+  // time (the push is debounced, so it always sees the latest value).
+  const nudgeRef = useRef<Nudge | null>(null);
   useEffect(() => {
     const triggerPush = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -762,6 +768,7 @@ export default function App() {
         const stateToSave = buildCloudSave({
           userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
           traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter,
+          nudge: nudgeRef.current,
         });
         await pushSave(session.user.id, session.user.email || '', stateToSave);
       }
@@ -856,16 +863,19 @@ export default function App() {
   // The Starting Fire (first-week journey), also derived from the ledger. Its
   // Oath grants the closest legend upgrade its first piece.
   const journey = useMemo(() => journeyState(ledger, currentMockDate), [ledger, currentMockDate]);
-  const { legend, grantTrack } = useMemo(() => {
+  const { legend, grantTrack, nudge } = useMemo(() => {
     const l = legendFor(lookId);
-    if (!l) return { legend: null, grantTrack: null };
+    if (!l) return { legend: null, grantTrack: null, nudge: buildNudge(journey, null, null) };
     const stats = legendStats(ledger, currentMockDate, quests);
     const sworn = oathTrack(l, ledger, quests, journey);
+    const progress = legendProgress(l, stats, sworn);
     return {
-      legend: legendProgress(l, stats, sworn),
+      legend: progress,
       grantTrack: sworn ?? closestTrack(legendProgress(l, stats)),
+      nudge: buildNudge(journey, progress, stats),
     };
   }, [lookId, ledger, currentMockDate, quests, journey]);
+  nudgeRef.current = hasCreatedCharacter ? nudge : null;
   const legendTiers = legend?.tiers ?? null;
   // The Starting Fire grows with every day logged and never goes out.
   const heroFire = hasCreatedCharacter ? fireLevel(ledger, currentMockDate) : 0;
