@@ -112,6 +112,23 @@ export interface Quest {
    * so renaming the quest or the node doesn't break the tree's reveal.
    */
   nodeId?: string;
+  /** Who this habit makes you ("I am a reader"); defaults by stat (see utils/cure). */
+  identity?: string;
+  /** A pact the player made with themselves (see utils/cure). */
+  pact?: QuestPact;
+  /** The day this habit graduated into a permanent trait. */
+  graduatedOn?: string;
+}
+
+/** "If I miss this {misses} days in a row, I owe {owe}." Self-chosen, never imposed. */
+export interface QuestPact {
+  misses: 1 | 2 | 3;
+  owe: string;
+  /** Someone the player chose to tell (shared by them, never contacted by the app). */
+  witness?: string;
+  createdAt: string;
+  /** Last day the debt was paid. */
+  paidOn?: string;
 }
 
 // ---------------------------------------------------------
@@ -180,6 +197,8 @@ export interface LedgerEntry {
    * Campfire micro-reflection that banks the day into Spirit or Mind.
    */
   kind?: 'full' | 'minimum' | 'friction' | 'debuff' | 'trait' | 'reflection';
+  /** A critical success (Fortune, see utils/armory): paid ×1.5. */
+  crit?: boolean;
   /** True when the Dawn Ritual's daily buff (+10% XP) was applied to this entry. */
   buffed?: boolean;
   /** Completed as the day's bounty quest (+50% XP, already included in xp). */

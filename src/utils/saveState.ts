@@ -5,6 +5,7 @@
 
 import { SCHEMA_VERSION } from './migrate';
 import type { Nudge } from '../../supabase/functions/hq-push/messages';
+import { ArmoryState, cleanArmory } from './armory';
 import { SaveStateData } from './syncService';
 import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath } from '../types';
 
@@ -19,6 +20,8 @@ export interface SaveFields {
   userClass: string;
   /** Chosen hero look for the class (see data/classHeroes); '' = default. */
   heroLook?: string;
+  /** Armory pieces worn (see utils/armory). */
+  armory?: ArmoryState;
   quests: Quest[];
   ledger: LedgerEntry[];
   frictionItems: FrictionItem[];
@@ -47,6 +50,7 @@ export function buildLocalSave(s: SaveFields) {
     userName: s.userName,
     userClass: s.userClass,
     heroLook: s.heroLook ?? '',
+    armory: cleanArmory(s.armory),
     quests: s.quests,
     ledger: s.ledger,
     frictionItems: s.frictionItems,
@@ -73,6 +77,7 @@ export function buildCloudSave(s: SaveFields): SaveStateData {
     userName: s.userName,
     userClass: s.userClass,
     heroLook: s.heroLook ?? '',
+    armory: cleanArmory(s.armory),
     quests: s.quests,
     ledger: s.ledger,
     frictionItems: s.frictionItems,

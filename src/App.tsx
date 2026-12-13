@@ -81,6 +81,18 @@ import LegendCard from './components/LegendCard';
 import ChapterMoment from './components/ChapterMoment';
 import JourneyCard from './components/JourneyCard';
 import OathMoment from './components/OathMoment';
+import ResistFlow from './components/ResistFlow';
+import ShadowLairs, { ReplacementPlan } from './components/ShadowLairs';
+import PactsCard from './components/PactsCard';
+import IdentityCard from './components/IdentityCard';
+import GraduationMoment from './components/GraduationMoment';
+import { willpower as countWillpower, SURF_XP, HONEST_XP, identityOf, identityVotes, graduationReady, nextDifficulty } from './utils/cure';
+import { needsMedicalNotice } from './utils/safety';
+import ArmoryCard, { gearOf } from './components/ArmoryCard';
+import RenownCard from './components/RenownCard';
+import { duelHistory, liveDuel, vowOpen } from './utils/renown';
+import { ArmoryState, EMPTY_ARMORY, cleanArmory, ArmoryProgress, perfectDays as countPerfectDays, renownOf, activeSet, collectionCount, Vow, boonsOf, isCrit, CRIT_FACTOR, wardBonus, fireLevel, isUnlocked } from './utils/armory';
+import { ALL_ARMORY, Slot, itemById } from './data/armory';
 import { JOURNEY, journeyState, oathTrack, closestTrack } from './utils/journey';
 import { buildNudge } from './utils/nudge';
 import type { Nudge } from '../supabase/functions/hq-push/messages';
@@ -131,6 +143,7 @@ import {
   getAutomaticityState,
   getDayPhase,
   REFLECTION_XP,
+  daysBetween,
 } from './utils/logic';
 import {
   buildCompletionEntry,
@@ -199,6 +212,7 @@ export default function App() {
   const [userName, setUserName] = useState<string>('Abdallah');
   const [userClass, setUserClass] = useState<UserClass>('scholar');
   const [heroLook, setHeroLook] = useState<string>('');
+  const [armory, setArmory] = useState<ArmoryState>(EMPTY_ARMORY);
   const [quests, setQuests] = useState<Quest[]>([]);
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
   const [frictionItems, setFrictionItems] = useState<FrictionItem[]>([]);
@@ -318,7 +332,7 @@ export default function App() {
     // Export the complete, current-schema save (the old version-1 export dropped
     // friction, debuffs, traits, tombstones and dates — a lossy backup).
     const data = buildLocalSave({
-      userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents,
+      userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
       traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
     });
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -362,6 +376,7 @@ export default function App() {
           userName: migrated.userName || 'Adventurer',
           userClass: migrated.userClass || 'scholar',
           heroLook: migrated.heroLook || '',
+          armory: cleanArmory(migrated.armory),
           quests: migrated.quests || [],
           ledger: migrated.ledger || [],
           frictionItems: migrated.frictionItems || [],
@@ -379,6 +394,7 @@ export default function App() {
         setUserName(fields.userName);
         setUserClass(fields.userClass as UserClass);
         setHeroLook(fields.heroLook);
+        setArmory(cleanArmory(fields.armory));
         setQuests(fields.quests);
         setLedger(fields.ledger);
         setFrictionItems(fields.frictionItems);
@@ -467,10 +483,13 @@ export default function App() {
     const open = () => {
       const params = new URLSearchParams(window.location.search);
       const view = params.get('view');
-      if (view !== 'recap' && view !== 'legend') return;
-      setMainTab('character');
-      const target = view === 'recap' ? 'weekly-recap' : 'legend-card';
-      setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+      if (view !== 'recap' && view !== 'legend' && view !== 'quests') return;
+      if (view === 'quests') setMainTab('quests');
+      else {
+        setMainTab('character');
+        const target = view === 'recap' ? 'weekly-recap' : 'legend-card';
+        setTimeout(() => document.getElementById(target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 350);
+      }
       params.delete('view');
       const q = params.toString();
       window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : '') + window.location.hash);
@@ -540,7 +559,7 @@ export default function App() {
       const res = await pullSave(userId);
       if (res.success && res.saveState) {
         let localState: SaveStateData = buildCloudSave({
-          userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents,
+          userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
           traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
         });
         
@@ -553,6 +572,7 @@ export default function App() {
               userName: migrated.userName,
               userClass: migrated.userClass,
               heroLook: migrated.heroLook || '',
+          armory: cleanArmory(migrated.armory),
               quests: migrated.quests,
               ledger: migrated.ledger,
               frictionItems: migrated.frictionItems || [],
@@ -577,6 +597,7 @@ export default function App() {
         setUserName(merged.userName);
         setUserClass(merged.userClass as UserClass);
         setHeroLook(merged.heroLook || '');
+        setArmory(cleanArmory(merged.armory));
         setQuests(merged.quests);
         setLedger(merged.ledger);
         setFrictionItems(merged.frictionItems || []);
@@ -603,7 +624,7 @@ export default function App() {
       } else if (res.success) {
         // No remote save exists, push current local state to cloud
         let localState: SaveStateData = buildCloudSave({
-          userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents,
+          userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
           traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
         });
         
@@ -616,6 +637,7 @@ export default function App() {
               userName: migrated.userName,
               userClass: migrated.userClass,
               heroLook: migrated.heroLook || '',
+          armory: cleanArmory(migrated.armory),
               quests: migrated.quests,
               ledger: migrated.ledger,
               frictionItems: migrated.frictionItems || [],
@@ -664,6 +686,7 @@ export default function App() {
         setUserName(migrated.userName);
         setUserClass(migrated.userClass);
         setHeroLook(migrated.heroLook || '');
+        setArmory(cleanArmory(migrated.armory));
         setQuests(migrated.quests);
         setLedger(migrated.ledger);
         setFrictionItems(migrated.frictionItems || []);
@@ -724,12 +747,12 @@ export default function App() {
   useEffect(() => {
     if (quests.length > 0 || ledger.length > 0 || customPaths.length > 0) {
       const stateToSave = buildLocalSave({
-        userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents,
+        userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
         traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
       });
       localStorage.setItem(SAVE_KEY, JSON.stringify(stateToSave));
     }
-  }, [userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail]);
+  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail]);
 
   // Automatic background push to Supabase on state change (if signed in).
   // Debounced: a burst of edits (toggling several quests, typing) collapses
@@ -743,7 +766,7 @@ export default function App() {
       const { data: { session } } = await supabase.auth.getSession();
       if (session?.user) {
         const stateToSave = buildCloudSave({
-          userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents,
+          userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
           traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter,
           nudge: nudgeRef.current,
         });
@@ -758,7 +781,7 @@ export default function App() {
     return () => {
       if (pushTimer.current) clearTimeout(pushTimer.current);
     };
-  }, [userName, userClass, heroLook, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter]);
+  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter]);
 
 
   const handleHardReset = () => {
@@ -766,6 +789,7 @@ export default function App() {
     setUserName('');
     setUserClass('scholar');
     setHeroLook('');
+    setArmory(EMPTY_ARMORY);
     setQuests([]);
     setLedger([]);
     setFrictionItems([]);
@@ -785,6 +809,7 @@ export default function App() {
     setUserName(mock.userName);
     setUserClass(mock.userClass);
     setHeroLook('');
+    setArmory(EMPTY_ARMORY);
     setQuests(mock.quests);
     setLedger(mock.ledger);
     setFrictionItems(mock.frictionItems || []);
@@ -852,7 +877,22 @@ export default function App() {
   }, [lookId, ledger, currentMockDate, quests, journey]);
   nudgeRef.current = hasCreatedCharacter ? nudge : null;
   const legendTiers = legend?.tiers ?? null;
-  const heroFire = hasCreatedCharacter ? journey.fire : 0;
+  // The Starting Fire grows with every day logged and never goes out.
+  const heroFire = hasCreatedCharacter ? fireLevel(ledger, currentMockDate) : 0;
+  // Armory: what's worn, tempered by fitting quests since it was put on.
+  const heroGear = useMemo(() => gearOf(armory, ledger, currentMockDate), [armory, ledger, currentMockDate]);
+  const boons = useMemo(
+    () => boonsOf(armory, Object.fromEntries(Object.entries(heroGear).map(([k, v]) => [k, v!.tier])) as Partial<Record<Slot, number>>),
+    [armory, heroGear],
+  );
+  const equip = (slot: Slot, id: string | null) => {
+    setArmory((a) => ({
+      equipped: { ...a.equipped, [slot]: id ?? undefined },
+      since: { ...a.since, [slot]: id ? currentMockDate : undefined },
+    }));
+    const item = itemById(id ?? undefined);
+    if (item) showToast(`Equipped ${item.name}. Temper it with ${item.stat} quests.`);
+  };
 
   // Legend moments: a new chapter gets the full-screen moment, a single
   // upgrade gets a toast. Progress is remembered per look as the highest tiers
@@ -915,6 +955,43 @@ export default function App() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [legend?.legend.lookId, legend?.tiers.join(','), journey.step, hasCreatedCharacter, isSyncing]);
+
+  const [resist, setResist] = useState<{ shadowId: string | null } | null>(null);
+  const [graduating, setGraduating] = useState<string | null>(null);
+
+  // Graduation: a habit automatic enough becomes a permanent trait.
+  useEffect(() => {
+    if (!hasCreatedCharacter || isSyncing || graduating) return;
+    const t = setTimeout(() => {
+      const q = quests.find((x) => graduationReady(x, ledger, currentMockDate));
+      if (!q) return;
+      // One ceremony a day: a veteran with many automatic habits gets a run of
+      // daily rewards rather than a wall of them.
+      try {
+        if (localStorage.getItem('habitquest:graduation-day') === currentMockDate) return;
+        localStorage.setItem('habitquest:graduation-day', currentMockDate);
+      } catch {
+        /* storage unavailable: still show it */
+      }
+      setGraduating(q.id);
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [quests, ledger, currentMockDate, hasCreatedCharacter, isSyncing, graduating]);
+  const graduate = (raise: boolean) => {
+    setQuests((qs) => qs.map((q) => (q.id === graduating ? { ...q, graduatedOn: currentMockDate, difficulty: raise ? nextDifficulty(q.difficulty) : q.difficulty } : q)));
+    setGraduating(null);
+  };
+
+  // Deep link from the home-screen shortcut: /?resist=1 opens Resist straight away.
+  useEffect(() => {
+    if (!hasCreatedCharacter) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('resist') !== '1') return;
+    setResist({ shadowId: null });
+    params.delete('resist');
+    const q = params.toString();
+    window.history.replaceState(null, '', window.location.pathname + (q ? `?${q}` : '') + window.location.hash);
+  }, [hasCreatedCharacter]);
 
   const renderBountyBadge = (q: Quest) =>
     bountyQuest?.id === q.id ? (
@@ -1186,6 +1263,68 @@ export default function App() {
   };
 
   // ---------------------------------------------------------
+  // THE CURE — Resist, shadow lairs, replacement quests, pacts, graduation.
+  // ---------------------------------------------------------
+
+  // A shadow named mid-craving: fight first, map it later.
+  const quickAddShadow = (name: string): string => {
+    const d: Debuff = {
+      id: uid('db'), name, stage: 'mapping', cueRemovals: [], mode: 'abstinence', cleanSince: currentMockDate,
+      totalCleanDays: 0, lapsePlan: '', needsMedicalNotice: needsMedicalNotice(name), createdAt: currentMockDate,
+    };
+    setDebuffs((prev) => [...prev, d]);
+    return d.id;
+  };
+
+  const resistWin = (debuffId: string, before: 1 | 2 | 3 | 4 | 5, after: 1 | 2 | 3 | 4 | 5) => {
+    handleAddTrigger({ debuffId, at: currentMockDate, place: '', mood: '', precededBy: 'urge', acted: false, intensity: before, intensityAfter: after });
+    grantDebuffXp(wardBonus(SURF_XP, boons.ward), 'Urge surfed');
+  };
+
+  // A lost round: logged honestly like a lapse — the clean run restarts, but
+  // the cumulative clean days and every win stay.
+  const resistLose = (debuffId: string, before: 1 | 2 | 3 | 4 | 5) => {
+    const d = debuffs.find((x) => x.id === debuffId);
+    if (d && d.stage !== 'mapping') {
+      const current = Math.max(0, daysBetween(d.cleanSince, currentMockDate));
+      handleUpdateDebuff(d.id, { totalCleanDays: d.totalCleanDays + current, cleanSince: currentMockDate });
+    }
+    handleAddTrigger({ debuffId, at: currentMockDate, place: '', mood: '', precededBy: 'lapse', acted: true, intensity: before });
+    grantDebuffXp(HONEST_XP, 'Logged honestly');
+  };
+
+  // Replace, don't remove: the need it serves, a swap with the same cue, and
+  // the player's own plan for a lost round — optionally as a daily quest.
+  const handlePlan = (p: ReplacementPlan) => {
+    const patch = { function: p.need, replacement: p.swap.title, lapsePlan: p.lapsePlan };
+    const existing = p.debuffId ? debuffs.find((d) => d.id === p.debuffId) : null;
+    if (existing) {
+      handleUpdateDebuff(existing.id, existing.stage === 'mapping' ? { ...patch, stage: 'active', cleanSince: currentMockDate } : patch);
+    } else {
+      const d: Debuff = {
+        id: uid('db'), name: p.name, stage: 'active', cueRemovals: [], mode: 'abstinence', cleanSince: currentMockDate, totalCleanDays: 0,
+        needsMedicalNotice: needsMedicalNotice(p.name), createdAt: currentMockDate, ...patch,
+      };
+      setDebuffs((prev) => [...prev, d]);
+    }
+    if (p.makeQuest) {
+      handleAddQuest({ title: p.swap.title, stat: p.swap.stat, difficulty: 'easy', type: 'daily', target: 1, intention: { cue: p.cue, location: 'wherever it hits', minVersion: p.swap.min } });
+    } else {
+      showToast(`Trap set for "${p.name}". Fight it with Resist when it strikes.`);
+    }
+  };
+
+  const setQuestPact = (questId: string, pact: Quest['pact']) => {
+    setQuests((qs) => qs.map((q) => (q.id === questId ? { ...q, pact } : q)));
+    if (pact) showToast('Pact signed. Your words, your rule.');
+  };
+  const payPact = (questId: string) => {
+    setQuests((qs) => qs.map((q) => (q.id === questId && q.pact ? { ...q, pact: { ...q.pact, paidOn: currentMockDate } } : q)));
+    grantDebuffXp(15, 'Pact honoured');
+    showToast('Pact honoured. +15 XP — the slate is clean.');
+  };
+
+  // ---------------------------------------------------------
   // TRAIT ENGINE — the slow, deliberate reshaping of personality.
   // ---------------------------------------------------------
   const grantTraitXp = (amount: number, note: string) => {
@@ -1378,6 +1517,79 @@ export default function App() {
   // Stable node-id links (built-in tree + custom Paths). A renamed quest still
   // counts for the node it came from.
   const { masteredNodeIds, activeNodeIds } = nodeSetsFromQuests(quests, (q) => unlockedQuestIds.has(q.id));
+
+  // Armory unlocks, all from real habits.
+  const duels = useMemo(() => duelHistory(ledger, currentMockDate, armory.vows), [ledger, currentMockDate, armory.vows]);
+  const { armoryProgress, renownParts } = useMemo(() => {
+    const st = legendStats(ledger, currentMockDate, quests);
+    const perfect = countPerfectDays(quests, ledger, currentMockDate);
+    const active = new Set(ledger.filter((e) => e.date <= currentMockDate).map((e) => e.date)).size;
+    const base = {
+      shadows: countWillpower(triggerEvents),
+      mastered: unlockedQuestIds.size,
+      perfectWeeks: st.perfectWeeks,
+      perfectDays: perfect,
+      level: levelProgress.level,
+      streak: st.longestStreak,
+      reflections: st.reflections,
+      renown: renownOf(active, perfect, duels.lp),
+      journey: journey.step >= 5,
+      legend: legend?.chapter === 3,
+      fire: fireLevel(ledger, currentMockDate),
+      duels: duels.wins,
+      relics: armory.relics ?? [],
+    };
+    return {
+      armoryProgress: { ...base, collection: collectionCount(base) } as ArmoryProgress,
+      renownParts: { active: active * 5, perfect: perfect * 10, duels: duels.lp },
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ledger, quests, currentMockDate, triggerEvents, unlockedQuestIds.size, levelProgress.level, journey.step, legend?.chapter, duels, armory.relics]);
+  const live = liveDuel(ledger, currentMockDate, armory.vows?.[getMonday(currentMockDate)]);
+  const setVow = (v: Vow | null) => {
+    const m = getMonday(currentMockDate);
+    setArmory((a) => {
+      const vows = { ...(a.vows ?? {}) };
+      if (v) vows[m] = v;
+      else delete vows[m];
+      return { ...a, vows };
+    });
+  };
+  const heroAura = activeSet(armory)?.color ?? null;
+
+  // Relics: finishing your current hero's legend makes its mark yours for good.
+  useEffect(() => {
+    if (!hasCreatedCharacter || isSyncing || legend?.chapter !== 3) return;
+    if ((armory.relics ?? []).includes(lookId)) return;
+    setArmory((a) => ({ ...a, relics: [...new Set([...(a.relics ?? []), lookId])] }));
+    showToast(`🏺 Relic earned: ${itemById(`relic-${lookId}`)?.name.replace('Relic: ', '') ?? 'a legend'} — any hero may carry it.`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legend?.chapter, lookId, hasCreatedCharacter, isSyncing]);
+  const armoryOpenCount = ALL_ARMORY.filter((i) => isUnlocked(i, armoryProgress)).length;
+
+  // "New in the Armory" — remembered per device; first sight stays quiet.
+  useEffect(() => {
+    if (!hasCreatedCharacter || isSyncing) return;
+    const t = setTimeout(() => {
+      const open = ALL_ARMORY.filter((i) => isUnlocked(i, armoryProgress)).map((i) => i.id);
+      try {
+        const KEY = 'habitquest:armory-seen';
+        const raw = localStorage.getItem(KEY);
+        const seen: string[] | null = raw ? JSON.parse(raw) : null;
+        const fresh = seen ? open.filter((id) => !seen.includes(id)) : [];
+        localStorage.setItem(KEY, JSON.stringify([...new Set([...(seen ?? []), ...open])]));
+        if (fresh.length) {
+          const first = itemById(fresh[0])!;
+          showToast(`🛡 New in the Armory: ${first.name}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ''}`);
+          playSfx('seal');
+        }
+      } catch {
+        /* storage unavailable */
+      }
+    }, 1400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [armoryOpenCount, hasCreatedCharacter, isSyncing]);
   for (const n of NODES) {
     const id = lifeNodeId(n);
     if (masteredNodeIds.has(id)) masteredTitles.add(n.title);
@@ -1498,6 +1710,13 @@ export default function App() {
     return ledger.some((entry) => entry.questId === questId);
   };
 
+  // Identity votes: every completion is a vote for who you're becoming.
+  const voteLine = (q: Quest, entry: LedgerEntry) => {
+    const id = identityOf(q);
+    const n = identityVotes(quests, [...ledger, entry]).find((v) => v.identity === id)?.votes ?? 1;
+    return ` · Vote ${n} for “${id}”`;
+  };
+
   // Feel layer for a completion: spark + "+XP" at the tapped control, a ring
   // pop + flame flare on the card, and a banner when the day streak crosses
   // 7 / 30 / 100 / 365 days.
@@ -1532,10 +1751,12 @@ export default function App() {
         id: uid('log'),
         bountyQuestId: bountyQuest?.id,
       });
+      const crit = isCrit(entry.id, boons.fortune);
+      if (crit) Object.assign(entry, { xp: Math.round(entry.xp * CRIT_FACTOR), crit: true });
       setLedger([...ledger, entry]);
       maybeCelebrateMastery(q, entry);
       afterComplete(q, entry);
-      showToast(entry.bounty ? `🎯 Bounty claimed! +${entry.xp} XP for "${q.title}"` : toast(entry.xp));
+      showToast(`${crit ? '⚡ Critical success! ' : ''}${entry.bounty ? `🎯 Bounty claimed! +${entry.xp} XP for "${q.title}"` : toast(entry.xp)}${voteLine(q, entry)}`);
     };
 
     if (q.type === 'daily') {
@@ -1585,11 +1806,13 @@ export default function App() {
       id: uid('log'),
       kind: 'minimum',
     });
+    const crit = isCrit(entry.id, boons.fortune);
+    if (crit) Object.assign(entry, { xp: Math.round(entry.xp * CRIT_FACTOR), crit: true });
     setLedger([...ledger, entry]);
     maybeCelebrateMastery(q, entry);
     afterComplete(q, entry);
     const min = q.intention?.minVersion;
-    showToast(min ? `Never zero — did the minimum: ${min}. +${entry.xp} XP, streak kept.` : `Never zero — minimum logged. +${entry.xp} XP, streak kept.`);
+    showToast(`${crit ? '⚡ Critical success! ' : ''}${min ? `Never zero — did the minimum: ${min}. +${entry.xp} XP, streak kept.` : `Never zero — minimum logged. +${entry.xp} XP, streak kept.`}${voteLine(q, entry)}`);
 
     // After two scaled-down days in a row, ask whether the quest is mis-scoped.
     const prev1 = getPreviousDateStr(currentMockDate);
@@ -2162,7 +2385,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-24 antialiased selection:bg-[#d4af37]/30 selection:text-white">
+    <div className="min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 antialiased selection:bg-[#d4af37]/30 selection:text-white">
       
       {/* Toast Alert popups */}
       {toastMessage && (
@@ -2783,6 +3006,7 @@ export default function App() {
 
             {/* DEBUFFS PANEL — addiction interruption */}
             <div className={`order-6 lg:order-none ${show('growth')}`}>
+              <ShadowLairs debuffs={debuffs} triggers={triggerEvents} today={currentMockDate} onFight={(id) => setResist({ shadowId: id })} onPlan={handlePlan} />
               <DebuffPanel
                 debuffs={debuffs}
                 triggerEvents={triggerEvents}
@@ -2896,6 +3120,7 @@ export default function App() {
               {hasCreatedCharacter && journey.show && (
                 <JourneyCard journey={journey} legend={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} />
               )}
+              {hasCreatedCharacter && <PactsCard quests={quests} ledger={ledger} today={currentMockDate} onSetPact={setQuestPact} onPay={payPact} />}
 
               {/* DAY / NIGHT RITUALS — shown above both views so the active
                   ritual is front-and-center: Dawn before 9 AM, Campfire after 8 PM. */}
@@ -3418,7 +3643,10 @@ export default function App() {
 
             {/* CHRONICLE PANEL (with the weekly recap above it) */}
             <div className={`order-8 lg:order-none ${show('character')}`}>
-              <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} />
+              <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} aura={heroAura} />
+              <ArmoryCard state={armory} progress={armoryProgress} ledger={ledger} today={currentMockDate} userClass={userClass} heroLook={heroLook} tiers={legendTiers} fire={heroFire} onEquip={equip} />
+              <RenownCard renown={armoryProgress.renown} parts={renownParts} duelWins={duels.wins} live={live} vow={armory.vows?.[getMonday(currentMockDate)]} canVow={vowOpen(currentMockDate)} onVow={setVow} />
+              <IdentityCard quests={quests} ledger={ledger} />
               <WeeklyRecap ledger={ledger} todayStr={currentMockDate} shieldsEarnedOn={shields.earnedOn} />
               <Chronicle ledger={ledger} todayStr={currentMockDate} shieldedDates={shields.shieldedDates} shieldBank={shields.bank} />
             </div>
@@ -3463,11 +3691,45 @@ export default function App() {
         </Suspense>
       )}
 
+      {hasCreatedCharacter && !resist && (
+        <button
+          type="button"
+          id="resist-fab"
+          onClick={() => setResist({ shadowId: null })}
+          className="fixed right-4 z-40 flex items-center gap-2 rounded-full border border-orange-300 bg-gradient-to-br from-orange-900 to-orange-700 px-4 py-3 font-sans text-xs font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_22px_rgba(251,146,60,0.5)] transition-transform hover:scale-105 cursor-pointer bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] lg:bottom-6 lg:right-6"
+          aria-label="Resist an urge"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M12 2 L20 6 V12 Q20 18 12 22 Q4 18 4 12 V6Z" fill="#1a0d05" stroke="#fb923c" strokeWidth="1.6" /><path d="M12 7 Q15 11 14 14 Q13 16 12 16 Q10 16 10 14 Q9.5 11 12 7Z" fill="#fb923c" /></svg>
+          Resist
+        </button>
+      )}
+      {resist && (
+        <ResistFlow
+          shadows={debuffs}
+          triggers={triggerEvents}
+          today={currentMockDate}
+          initialShadowId={resist.shadowId}
+          willpower={countWillpower(triggerEvents)}
+          userClass={userClass}
+          heroLook={heroLook}
+          tiers={legendTiers}
+          fire={heroFire}
+          gear={heroGear}
+          winXp={wardBonus(SURF_XP, boons.ward)}
+          onNewShadow={quickAddShadow}
+          onWin={resistWin}
+          onLose={resistLose}
+          onClose={() => setResist(null)}
+        />
+      )}
+      {graduating && quests.find((q) => q.id === graduating) && (
+        <GraduationMoment quest={quests.find((q) => q.id === graduating)!} onRaise={() => graduate(true)} onKeep={() => graduate(false)} />
+      )}
       {oathMoment && (
         <OathMoment progress={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} onClose={() => setOathMoment(false)} />
       )}
       {chapterMoment && legend && (
-        <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} onClose={() => setChapterMoment(false)} />
+        <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} onClose={() => setChapterMoment(false)} />
       )}
 
       {welcomeDays > 0 && (
@@ -3478,6 +3740,7 @@ export default function App() {
           heroLook={heroLook}
           tiers={legendTiers}
           fire={heroFire}
+          gear={heroGear}
           level={levelProgress.level}
           quest={comebackQuest(quests, bountyQuest)}
           isBounty={!!bountyQuest && comebackQuest(quests, bountyQuest)?.id === bountyQuest.id}

@@ -7,6 +7,8 @@ export interface SaveStateData {
   userName: string;
   userClass: string;
   heroLook?: string;
+  /** Armory pieces worn: { equipped: {slot: itemId}, since: {slot: date} } (see utils/armory). */
+  armory?: { equipped: Record<string, string | undefined>; since: Record<string, string | undefined> };
   quests: Quest[];
   ledger: LedgerEntry[];
   currentMockDate: string;
@@ -319,6 +321,7 @@ export function mergeSaves(local: SaveStateData, remote: SaveStateData): SaveSta
     userName: mergedUserName || 'Abdallah',
     userClass: mergedUserClass || 'scholar',
     heroLook: mergedHeroLook || '',
+    armory: remote.armory ?? local.armory,
     quests: mergedQuests,
     ledger: notDeleted(mergedLedger),
     frictionItems: notDeleted(mergedFrictionItems),

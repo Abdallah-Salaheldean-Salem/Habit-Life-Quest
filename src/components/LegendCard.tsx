@@ -8,7 +8,7 @@ import { BookOpen, Eye, Lock, Sparkles, X } from 'lucide-react';
 import { UserClass } from '../types';
 import { CLASS_LOOKS, resolveLook } from '../data/classHeroes';
 import { LegendProgress, LegendTiers, Tier, Track, metricLabel } from '../utils/legends';
-import ClassHero from './ClassHero';
+import ClassHero, { HeroGear } from './ClassHero';
 
 const ROMAN = ['I', 'II', 'III', 'IV'];
 
@@ -36,12 +36,16 @@ export default function LegendCard({
   userClass,
   heroLook,
   fire = 0,
+  gear,
+  aura,
 }: {
   progress: LegendProgress | null;
   userClass: UserClass;
   heroLook: string;
   /** The Starting Fire beside the hero (see utils/journey). */
-  fire?: 0 | 1 | 2;
+  fire?: number;
+  gear?: HeroGear | null;
+  aura?: string | null;
 }) {
   const look = resolveLook(userClass, heroLook);
   const [peek, setPeek] = useState<Peek>(null);
@@ -112,13 +116,13 @@ export default function LegendCard({
           </div>
           <div className="mt-1 flex items-end justify-center gap-2">
             <div className="text-center">
-              <ClassHero cls={userClass} look={heroLook} fire={fire} tiers={progress.tiers} className="w-20 sm:w-24 aspect-[2/3] opacity-60 grayscale-[40%]" title="Now" />
+              <ClassHero cls={userClass} look={heroLook} fire={fire} gear={gear} tiers={progress.tiers} className="w-20 sm:w-24 aspect-[2/3] opacity-60 grayscale-[40%]" title="Now" />
               <p className="font-mono text-[8px] uppercase tracking-widest text-slate-500">Now</p>
             </div>
             <span className="mb-16 font-serif text-xl text-[#d4af37]/70" aria-hidden="true">→</span>
             <div className="text-center">
               <div key={JSON.stringify(peekTiers)} className="hq-reveal rounded-lg" style={{ boxShadow: `0 0 28px ${look.color}33` }}>
-                <ClassHero cls={userClass} look={heroLook} fire={fire} tiers={peekTiers} idle className="w-28 sm:w-32 aspect-[2/3]" title={peekTitle} />
+                <ClassHero cls={userClass} look={heroLook} fire={fire} gear={gear} tiers={peekTiers} idle className="w-28 sm:w-32 aspect-[2/3]" title={peekTitle} />
               </div>
               <p className="font-mono text-[8px] font-bold uppercase tracking-widest" style={{ color: look.light }}>Soon</p>
             </div>
@@ -136,7 +140,7 @@ export default function LegendCard({
       ) : null}
 
       <div className={`flex gap-4 ${peekTiers ? 'hidden' : ''}`}>
-        <ClassHero cls={userClass} look={heroLook} fire={fire} tiers={progress.tiers} idle className="w-24 sm:w-32 aspect-[2/3] shrink-0" title={`${look.name}, ${legend.chapters[chapter]}`} />
+        <ClassHero cls={userClass} look={heroLook} fire={fire} gear={gear} aura={aura} tiers={progress.tiers} idle className="w-24 sm:w-32 aspect-[2/3] shrink-0" title={`${look.name}, ${legend.chapters[chapter]}`} />
         <div className="min-w-0 flex-1">
           <p className="font-serif text-lg font-bold uppercase tracking-[0.12em]" style={{ color: look.light }}>
             {legend.chapters[chapter]}
