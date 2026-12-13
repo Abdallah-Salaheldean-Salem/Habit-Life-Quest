@@ -6,7 +6,7 @@
 import React from 'react';
 import { Quest, UserClass, STATS } from '../types';
 import { resolveLook } from '../data/classHeroes';
-import ClassHero from './ClassHero';
+import ClassHero, { HeroGear } from './ClassHero';
 import { LegendTiers } from '../utils/legends';
 
 /**
@@ -19,6 +19,7 @@ export default function WelcomeBack({
   userClass,
   heroLook,
   fire = 0,
+  gear,
   tiers,
   level,
   quest,
@@ -31,7 +32,8 @@ export default function WelcomeBack({
   userClass: UserClass;
   heroLook: string;
   /** The Starting Fire beside the hero (see utils/journey). */
-  fire?: 0 | 1 | 2;
+  fire?: number;
+  gear?: HeroGear | null;
   tiers?: LegendTiers | null;
   level: number;
   quest: Quest | null;
@@ -43,7 +45,7 @@ export default function WelcomeBack({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#050510]/85 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="welcome-back-title">
       <div className="w-full max-w-sm rounded-2xl border p-6 text-center shadow-[0_0_60px_rgba(212,175,55,0.12)] animate-fade-in bg-[#15152a]" style={{ borderColor: `${look.color}55` }}>
-        <ClassHero cls={userClass} look={heroLook} fire={fire} tiers={tiers} idle className="mx-auto w-28 aspect-[2/3]" title={look.name} />
+        <ClassHero cls={userClass} look={heroLook} fire={fire} gear={gear} tiers={tiers} idle className="mx-auto w-28 aspect-[2/3]" title={look.name} />
         <h2 id="welcome-back-title" className="mt-3 font-serif text-xl font-bold tracking-wide text-[#d4af37]">
           Welcome back, {userName}
         </h2>
