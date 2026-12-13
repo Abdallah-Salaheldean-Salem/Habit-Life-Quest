@@ -10,7 +10,7 @@ import { LegendTiers } from '../utils/legends';
 import { shadowRecord, UNSHAKABLE, SURF_XP, HONEST_XP } from '../utils/cure';
 import { CRISIS_RESOURCES } from '../utils/safety';
 import { burst, playSfx, buzz } from '../utils/feedback';
-import ClassHero from './ClassHero';
+import ClassHero, { HeroGear } from './ClassHero';
 import ShadowArt from './ShadowArt';
 
 type Level = 1 | 2 | 3 | 4 | 5;
@@ -35,6 +35,8 @@ export default function ResistFlow({
   heroLook,
   tiers,
   fire,
+  gear,
+  winXp = SURF_XP,
   onNewShadow,
   onWin,
   onLose,
@@ -48,7 +50,10 @@ export default function ResistFlow({
   userClass: UserClass;
   heroLook: string;
   tiers?: LegendTiers | null;
-  fire?: 0 | 1 | 2;
+  fire?: number;
+  gear?: HeroGear | null;
+  /** XP for a win, after Ward. */
+  winXp?: number;
   onNewShadow: (name: string) => string;
   onWin: (debuffId: string, before: Level, after: Level) => void;
   onLose: (debuffId: string, before: Level) => void;
@@ -177,7 +182,7 @@ export default function ResistFlow({
             <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">{shadow.name}</p>
             {bar(hp)}
             <div className="mt-3 flex items-center justify-between">
-              <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} idle className="w-28 sm:w-44 aspect-[2/3]" title="Your hero" />
+              <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-28 sm:w-44 aspect-[2/3]" title="Your hero" />
               <div className="relative flex h-16 w-16 items-center justify-center sm:h-24 sm:w-24" aria-live="polite">
                 <div className="absolute inset-0 rounded-full border border-emerald-400/60 bg-emerald-500/15" style={{ transform: `scale(${inhale ? 1 : 0.6})`, transition: 'transform 5s ease-in-out' }} />
                 <span className="relative text-center font-mono text-[9px] font-bold uppercase tracking-widest text-emerald-300 sm:text-[10px]">{inhale ? 'Breathe in' : 'Breathe out'}</span>
@@ -234,10 +239,10 @@ export default function ResistFlow({
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d4af37]">Shadow beaten</p>
             <div className="mt-2 flex items-end justify-center gap-6">
-              <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} idle className="w-32 sm:w-44 aspect-[2/3]" title="Your hero" />
+              <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-32 sm:w-44 aspect-[2/3]" title="Your hero" />
               <ShadowArt defeated className="w-20 sm:w-28" />
             </div>
-            <h2 className="mt-1 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{SURF_XP} XP · Willpower +1</h2>
+            <h2 className="mt-1 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{winXp} XP · Willpower +1</h2>
             <p className="mt-1 text-center font-serif text-sm italic text-slate-300">
               You’ve beaten <b className="not-italic">{shadow.name}</b> {record.wins} {record.wins === 1 ? 'time' : 'times'}. {before > after ? `It dropped from ${before} to ${after} tonight.` : 'It gets weaker every time.'}
             </p>
