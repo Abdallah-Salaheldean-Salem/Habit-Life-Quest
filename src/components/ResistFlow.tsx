@@ -12,6 +12,8 @@ import { CRISIS_RESOURCES } from '../utils/safety';
 import { burst, playSfx, buzz } from '../utils/feedback';
 import ClassHero, { HeroGear } from './ClassHero';
 import ShadowArt from './ShadowArt';
+import SceneView from './SceneView';
+import { sceneById } from '../data/shadowScenes';
 
 type Level = 1 | 2 | 3 | 4 | 5;
 type Step = 'pick' | 'fight' | 'after' | 'won' | 'lost';
@@ -71,6 +73,14 @@ export default function ResistFlow({
 
   const shadow = shadows.find((s) => s.id === shadowId) ?? null;
   const record = shadow ? shadowRecord(shadow, triggers, today) : null;
+  // A shadow given a horror form shows its scene; otherwise the classic shadow.
+  const scene = !adding && shadow && sceneById(shadow.scene) ? shadow.scene! : null;
+  const foe = (strength: number, cls: string, opts: { animate?: boolean; beaten?: boolean; title?: string } = {}) =>
+    scene ? (
+      <SceneView id={scene} strength={strength} animate={opts.animate} beaten={opts.beaten} title={opts.title} className={`${cls} aspect-[3/4] rounded-xl`} />
+    ) : (
+      <ShadowArt strength={strength} defeated={opts.beaten} title={opts.title} className={cls} />
+    );
 
   useEffect(() => {
     if (step !== 'fight') return;
@@ -164,7 +174,7 @@ export default function ResistFlow({
                 aria-label="Name of the shadow"
                 className="mx-auto mt-3 w-full max-w-xs rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-center text-sm outline-none focus:border-fuchsia-500/60" />
             )}
-            <ShadowArt strength={record?.strength ?? 1} className="mx-auto mt-3 w-32 sm:w-40" />
+            {foe(record?.strength ?? 1, scene ? 'mx-auto mt-3 w-40 sm:w-48' : 'mx-auto mt-3 w-32 sm:w-40')}
             <p className="mt-1 text-center font-serif text-[15px]">How strong is it right now?</p>
             <div className="mt-2">{levels(before, setBefore, 'Urge strength')}</div>
             <div className="flex-1" />
@@ -181,6 +191,16 @@ export default function ResistFlow({
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Hold the line · {mmss}</p>
             <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">{shadow.name}</p>
             {bar(hp)}
+            {scene ? (
+              <div className="relative mx-auto mt-3 w-full max-w-sm">
+                {foe(hp, 'w-full', { animate: true, title: shadow.name })}
+                <div className="absolute bottom-3 left-1/2 flex h-16 w-16 -translate-x-1/2 items-center justify-center sm:h-20 sm:w-20" aria-live="polite">
+                  <div className="absolute inset-0 rounded-full border border-emerald-300/70 bg-black/50" style={{ transform: `scale(${inhale ? 1 : 0.6})`, transition: 'transform 5s ease-in-out' }} />
+                  <span className="relative text-center font-mono text-[9px] font-bold uppercase leading-tight tracking-widest text-emerald-200">Breathe<br />{inhale ? 'in' : 'out'}</span>
+                </div>
+                <ClassHero cls={userClass} look={heroLook} tiers={tiers} gear={gear} bust backdrop={false} className="absolute bottom-3 left-3 h-10 w-10 rounded-full border border-[#d4af37]/50 bg-[#0c0c1b]" title="Your hero" />
+              </div>
+            ) : (
             <div className="mt-3 flex items-center justify-between">
               <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-28 sm:w-44 aspect-[2/3]" title="Your hero" />
               <div className="relative flex h-16 w-16 items-center justify-center sm:h-24 sm:w-24" aria-live="polite">
@@ -189,6 +209,7 @@ export default function ResistFlow({
               </div>
               <ShadowArt strength={hp} className="w-24 sm:w-40" title={shadow.name} />
             </div>
+            )}
             <p className="mx-auto mt-2 max-w-md text-center font-serif text-sm italic text-slate-300">The urge is a wave. It rises, crests, and falls on its own.</p>
             <div className="mx-auto mt-3 w-full max-w-md rounded-xl border border-emerald-500/30 bg-[#0d1f19] px-3.5 py-2.5">
               <p className="font-mono text-[9px] font-bold tracking-[0.14em] text-emerald-400">YOUR SWAP</p>
@@ -225,7 +246,7 @@ export default function ResistFlow({
         {step === 'after' && (
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-300">And now — how strong is it?</p>
-            <ShadowArt strength={after / 5} className="mx-auto mt-3 w-28 sm:w-36" />
+            {foe(after / 5, scene ? 'mx-auto mt-3 w-36 sm:w-44' : 'mx-auto mt-3 w-28 sm:w-36')}
             <p className="mt-1 text-center font-serif text-sm italic text-slate-400">Notice the drop. That drop is the skill growing.</p>
             <div className="mt-3">{levels(after, setAfter, 'Urge strength now')}</div>
             <div className="flex-1" />
@@ -240,7 +261,7 @@ export default function ResistFlow({
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d4af37]">Shadow beaten</p>
             <div className="mt-2 flex items-end justify-center gap-6">
               <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-32 sm:w-44 aspect-[2/3]" title="Your hero" />
-              <ShadowArt defeated className="w-20 sm:w-28" />
+              {foe(0, scene ? 'w-24 sm:w-32' : 'w-20 sm:w-28', { beaten: true })}
             </div>
             <h2 className="mt-1 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{winXp} XP · Willpower +1</h2>
             <p className="mt-1 text-center font-serif text-sm italic text-slate-300">
@@ -273,7 +294,7 @@ export default function ResistFlow({
         {step === 'lost' && shadow && record && (
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">The shadow won this round</p>
-            <ShadowArt strength={record.strength} className="mx-auto mt-3 w-28 sm:w-36" />
+            {foe(record.strength, scene ? 'mx-auto mt-3 w-36 sm:w-44' : 'mx-auto mt-3 w-28 sm:w-36')}
             <p className="mx-auto mt-2 max-w-md text-center font-serif text-sm italic text-slate-300">
               That’s one round, not the fight. Your {record.wins} {record.wins === 1 ? 'win stays' : 'wins stay'} — they’re never wiped.
             </p>

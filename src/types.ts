@@ -248,6 +248,8 @@ export interface Debuff {
   lapsePlan: string;
   /** True when the name matched a substance with dangerous withdrawal. */
   needsMedicalNotice?: boolean;
+  /** Opt-in horror art for this shadow (see data/shadowScenes); unset = the classic shadow. */
+  scene?: string;
   createdAt: string;
 }
 
