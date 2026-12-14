@@ -121,6 +121,7 @@ import { supabase } from './utils/supabase';
 import { registerCharacter, signInCharacter, idFromUser, pullSave, pushSave, mergeSaves, SaveStateData } from './utils/syncService';
 import { migrate } from './utils/migrate';
 import { uid } from './utils/id';
+import { trackDay, metricsOn, setMetricsOn } from './utils/metrics';
 import { buildLocalSave, buildCloudSave } from './utils/saveState';
 
 import {
@@ -295,6 +296,8 @@ export default function App() {
   const [isSyncing, setIsSyncing] = useState(false);
   // Character ID + password sync (shared by the header and onboarding forms).
   const [syncPw, setSyncPw] = useState('');
+  // Anonymous retention counts (per device, opt-out; see utils/metrics).
+  const [metricsEnabled, setMetricsEnabled] = useState(() => metricsOn());
   const [syncMode, setSyncMode] = useState<'signin' | 'create'>('signin');
 
   // PWA Install State
@@ -327,6 +330,25 @@ export default function App() {
     // We've used the prompt, and can't use it again, throw it away
     setDeferredPrompt(null);
   };
+
+  // Retention counts: once a day, and again when today's quest count changes.
+  const todayLogs = ledger.reduce((n, e) => (e.date === currentMockDate ? n + 1 : n), 0);
+  const pingRef = useRef({ day: currentMockDate, logs: todayLogs, signedIn: !!syncEmail, live: liveClock });
+  pingRef.current = { day: currentMockDate, logs: todayLogs, signedIn: !!syncEmail, live: liveClock };
+  useEffect(() => {
+    if (!metricsEnabled) return;
+    const t = setTimeout(() => { const { live, ...ping } = pingRef.current; void trackDay(ping, live); }, 2000);
+    return () => clearTimeout(t);
+  }, [metricsEnabled, liveClock, currentMockDate, todayLogs, syncEmail]);
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== 'visible' || !metricsEnabled) return;
+      const { live, ...ping } = pingRef.current;
+      void trackDay(ping, live);
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [metricsEnabled]);
 
   const handleExportData = () => {
     // Export the complete, current-schema save (the old version-1 export dropped
@@ -2652,6 +2674,23 @@ export default function App() {
                     className="hidden"
                     onChange={handleImportData}
                   />
+                </div>
+
+                {/* Anonymous retention counts — opt-out */}
+                <div className="mt-3 pt-3 border-t border-white/5">
+                  <label className="flex items-start gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={metricsEnabled}
+                      onChange={(e) => { setMetricsOn(e.target.checked); setMetricsEnabled(e.target.checked); }}
+                      className="mt-0.5 accent-[#d4af37]"
+                      aria-describedby="metrics-note"
+                    />
+                    <span className="font-mono text-[8px] text-slate-400 uppercase tracking-widest">Share anonymous usage counts</span>
+                  </label>
+                  <p id="metrics-note" className="font-mono text-[8px] text-slate-600 mt-1.5 leading-relaxed">
+                    Once a day: a random ID made on this device, the date and how many quests you logged. No name, no account, no habit names. It shows whether players come back.
+                  </p>
                 </div>
               </div>
             )}
