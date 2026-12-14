@@ -260,6 +260,22 @@ export function buildMessage(kind: Kind, save: Json, today: string): Message | n
   return { title: '🔥 The Campfire', body: 'Wind down and bank one win from today.', tag };
 }
 
+/**
+ * A buddy's cheer (see supabase/migrations/0004). `to` is what the receiver's
+ * own app last published: whether they showed up on `to.day`, and their streak.
+ */
+export function buildCheer(fromName: unknown, to: { day?: string | null; showed_up?: boolean; streak?: number } | null, today: string): Message {
+  const name = cleanText(fromName, 40) ?? 'Your buddy';
+  const streak = Math.max(0, Math.floor(Number(to?.streak) || 0));
+  const showedUp = to?.day === today && to?.showed_up === true;
+  const body = showedUp
+    ? 'You already showed up today. Keep it going.'
+    : streak > 0
+      ? `One small quest keeps your ${streak}-day streak going.`
+      : 'One small quest today is all it takes.';
+  return { title: `${name} cheered you on 🔥`, body, tag: `hq-cheer-${today}` };
+}
+
 /** Local date and HH:MM in a timezone (falls back to UTC on a bad zone). */
 export function localNow(tz: string, at: Date = new Date()): { date: string; hhmm: string } {
   let parts: Intl.DateTimeFormatPart[];

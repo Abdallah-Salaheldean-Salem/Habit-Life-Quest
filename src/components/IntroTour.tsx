@@ -46,6 +46,8 @@ export function tourSteps(name: string, cls: UserClass): TourStep[] {
       body: 'Weapons, armour, cloaks and charms, each earned by a real habit and never bought. Equip them to change your look. Gear gives boons: Might, Fortune, Ward and Resolve add bonus XP.' },
     { id: 'renown', section: C, tab: 'character', target: '#renown-card', title: 'Renown and the Ghost Duel',
       body: 'Each week you race your own last week. Beat your ghost to earn Renown, which never goes down. Choose a Vow early in the week to set the challenge.' },
+    { id: 'buddy', section: C, tab: 'character', target: '#buddy-card', title: 'Your buddy',
+      body: "Link up with one friend by Character ID. You each see the other's hero and whether they showed up today, and can send one cheer a day. Nothing else is shared." },
     { id: 'identity', section: C, tab: 'character', target: '#identity-card', title: 'Who you are becoming',
       body: 'Each quest is a vote for the person you want to be. Your votes add up here.' },
     { id: 'recap', section: C, tab: 'character', target: '#weekly-recap', title: 'Weekly recap',

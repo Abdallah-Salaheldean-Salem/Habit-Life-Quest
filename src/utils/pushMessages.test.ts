@@ -154,3 +154,21 @@ describe('weekly recap push', () => {
     }
   });
 });
+
+import { buildCheer } from '../../supabase/functions/hq-push/messages';
+
+describe('buddy cheer push', () => {
+  const today = '2026-12-14';
+  it('names the buddy and nudges by streak, without pronouns', () => {
+    expect(buildCheer('Kenji', { day: '2026-12-13', showed_up: true, streak: 6 }, today)).toEqual({
+      title: 'Kenji cheered you on 🔥', body: 'One small quest keeps your 6-day streak going.', tag: 'hq-cheer-2026-12-14',
+    });
+    expect(buildCheer('Kenji', { day: today, showed_up: true, streak: 6 }, today).body).toBe('You already showed up today. Keep it going.');
+    expect(buildCheer('Kenji', { day: today, showed_up: false, streak: 0 }, today).body).toBe('One small quest today is all it takes.');
+  });
+  it('falls back safely on a missing or odd name and status', () => {
+    expect(buildCheer('', null, today).title).toBe('Your buddy cheered you on 🔥');
+    expect(buildCheer('x'.repeat(80), null, today).title).toBe('Your buddy cheered you on 🔥');
+    expect(buildCheer(42, { streak: -3 }, today).body).toBe('One small quest today is all it takes.');
+  });
+});

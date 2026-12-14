@@ -82,6 +82,7 @@ import LegendCard from './components/LegendCard';
 import ChapterMoment from './components/ChapterMoment';
 import JourneyCard from './components/JourneyCard';
 import IntroTour from './components/IntroTour';
+import BuddyCard from './components/BuddyCard';
 import OathMoment from './components/OathMoment';
 import ResistFlow from './components/ResistFlow';
 import ShadowLairs, { ReplacementPlan } from './components/ShadowLairs';
@@ -3740,6 +3741,16 @@ export default function App() {
               <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} aura={heroAura} />
               <ArmoryCard state={armory} progress={armoryProgress} ledger={ledger} today={currentMockDate} userClass={userClass} heroLook={heroLook} tiers={legendTiers} fire={heroFire} onEquip={equip} />
               <RenownCard renown={armoryProgress.renown} parts={renownParts} duelWins={duels.wins} live={live} vow={armory.vows?.[getMonday(currentMockDate)]} canVow={vowOpen(currentMockDate)} onVow={setVow} />
+              <BuddyCard
+                signedIn={!!syncEmail}
+                today={currentMockDate}
+                name={userName}
+                hero={{ cls: userClass, look: resolveLook(userClass, heroLook).id, tiers: legendTiers, fire: heroFire, gear: heroGear, aura: heroAura }}
+                showedUp={ledger.some((e) => e.date === currentMockDate)}
+                streak={appWideStreak}
+                onOpenSync={() => { setIsSyncOpen(true); setIsMoreOpen(false); window.scrollTo({ top: 0 }); }}
+                onToast={showToast}
+              />
               <IdentityCard quests={quests} ledger={ledger} />
               <WeeklyRecap ledger={ledger} todayStr={currentMockDate} shieldsEarnedOn={shields.earnedOn} />
               <Chronicle ledger={ledger} todayStr={currentMockDate} shieldedDates={shields.shieldedDates} shieldBank={shields.bank} />
