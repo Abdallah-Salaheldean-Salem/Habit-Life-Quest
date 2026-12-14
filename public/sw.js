@@ -71,14 +71,19 @@ self.addEventListener('fetch', (event) => {
   // Only handle same-origin GETs; let everything else (POSTs, cross-origin) go
   // straight to the network.
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  // Video is fetched in byte ranges (206 responses can't be cached): let the
+  // browser handle those itself.
+  if (req.headers.has('range')) return;
 
   event.respondWith(
     (async () => {
       try {
         const fresh = await fetch(req);
-        // Cache a copy for offline use.
-        const cache = await caches.open(CACHE);
-        cache.put(req, fresh.clone());
+        // Cache a copy of complete responses for offline use.
+        if (fresh.status === 200) {
+          const cache = await caches.open(CACHE);
+          cache.put(req, fresh.clone()).catch(() => {});
+        }
         return fresh;
       } catch {
         // Offline: serve whatever we cached; for navigations fall back to the
