@@ -9,6 +9,7 @@ import { Debuff, Quest, StatType, TriggerEvent } from '../types';
 import { shadowRecord, willpower as countWillpower, UNSHAKABLE, CUES, NEEDS } from '../utils/cure';
 import SceneView from './SceneView';
 import { SHADOW_SCENES, sceneFor } from '../data/shadowScenes';
+import FormStrip from './FormStrip';
 
 export interface ReplacementPlan {
   debuffId: string | null;
@@ -18,6 +19,8 @@ export interface ReplacementPlan {
   swap: { title: string; stat: StatType; min: string };
   lapsePlan: string;
   makeQuest: boolean;
+  /** The form picked for a new shadow. */
+  scene?: string;
 }
 
 /**
@@ -127,6 +130,7 @@ export default function ShadowLairs({
 function ReplacementWizard({ shadow, onCancel, onDone }: { shadow: Debuff | null; onCancel: () => void; onDone: (p: ReplacementPlan) => void }) {
   const [step, setStep] = useState(shadow ? 1 : 0);
   const [name, setName] = useState(shadow?.name ?? '');
+  const [form, setForm] = useState(SHADOW_SCENES[0].id);
   const [cue, setCue] = useState('');
   const [needId, setNeedId] = useState('');
   const [swapIdx, setSwapIdx] = useState(0);
@@ -155,6 +159,7 @@ function ReplacementWizard({ shadow, onCancel, onDone }: { shadow: Debuff | null
             <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Doomscrolling, sugar, smoking…" aria-label="What you want less of"
               className="w-full rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-sm outline-none focus:border-fuchsia-500/60" />
           )}
+          {step === 0 && <FormStrip value={form} onChange={setForm} className="mt-3" />}
           {step === 1 && (
             <div className="flex flex-wrap gap-1.5">
               {CUES.map((c) => <button key={c} type="button" onClick={() => setCue(c)} className={chip(cue === c)}>{c}</button>)}
@@ -200,7 +205,7 @@ function ReplacementWizard({ shadow, onCancel, onDone }: { shadow: Debuff | null
             onClick={() =>
               step < 4
                 ? setStep(step + 1)
-                : onDone({ debuffId: shadow?.id ?? null, name: name.trim(), cue: cue.trim(), need: need!.label, swap: swap!, lapsePlan: plan.trim(), makeQuest })
+                : onDone({ debuffId: shadow?.id ?? null, name: name.trim(), cue: cue.trim(), need: need!.label, swap: swap!, lapsePlan: plan.trim(), makeQuest, ...(shadow ? {} : { scene: form }) })
             }
             className="rounded-lg bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-4 py-2 font-sans text-[11px] font-bold uppercase tracking-widest text-[#050510] disabled:opacity-40 cursor-pointer"
           >
