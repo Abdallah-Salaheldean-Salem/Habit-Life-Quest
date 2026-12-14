@@ -28,11 +28,16 @@ export const SHADOW_SCENES: ShadowScene[] = [
   { id: 'coat', name: 'The Coat of Eyes' },
   { id: 'sky', name: 'The Sky That Hungers' },
   { id: 'orderly', name: 'The Hollow Doctor', graphic: true },
-  { id: 'ward', name: 'The Hollow Doctor, Feeding', graphic: true },
   { id: 'unmasked', name: 'The Skinless Grin', graphic: true },
 ];
 
-export const sceneById = (id: string | null | undefined) => SHADOW_SCENES.find((s) => s.id === id) ?? null;
+/** Forms that were merged into another: the walking and lunging doctor are now one loop. */
+const MERGED: Record<string, string> = { ward: 'orderly' };
+
+export const sceneById = (id: string | null | undefined) => {
+  const key = id ? MERGED[id] ?? id : id;
+  return SHADOW_SCENES.find((s) => s.id === key) ?? null;
+};
 export const sceneStill = (id: string) => `/shadows/${id}.webp`;
 export const sceneLoop = (id: string) => `/shadows/${id}.mp4`;
 
