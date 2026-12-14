@@ -51,7 +51,8 @@ import {
   Lock,
   Volume2,
   VolumeX,
-  Leaf
+  Leaf,
+  Compass
 } from 'lucide-react';
 
 import { Quest, LedgerEntry, UserClass, StatType, STATS, CLASSES, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, TraitId, TraitCheckin } from './types';
@@ -80,6 +81,7 @@ import WeeklyRecap from './components/WeeklyRecap';
 import LegendCard from './components/LegendCard';
 import ChapterMoment from './components/ChapterMoment';
 import JourneyCard from './components/JourneyCard';
+import IntroTour from './components/IntroTour';
 import OathMoment from './components/OathMoment';
 import ResistFlow from './components/ResistFlow';
 import ShadowLairs, { ReplacementPlan } from './components/ShadowLairs';
@@ -258,6 +260,27 @@ export default function App() {
   const [isForgeOpen, setIsForgeOpen] = useState(false);
   const [editingPath, setEditingPath] = useState<CustomPath | null>(null);
   const [mainTab, setMainTab] = useState<'quests' | 'character' | 'growth'>('character');
+  // The walk-through after creating a hero. 'pending' survives a reload mid-tour.
+  const TOUR_KEY = 'habitquest:tour';
+  const [tour, setTour] = useState(() => {
+    try {
+      return localStorage.getItem('habitquest:tour') === 'pending';
+    } catch {
+      return false;
+    }
+  });
+  const startTour = () => {
+    try { localStorage.setItem(TOUR_KEY, 'pending'); } catch { /* still show it this time */ }
+    setIsSyncOpen(false);
+    setIsMoreOpen(false);
+    setTour(true);
+  };
+  const endTour = (finished: boolean) => {
+    try { localStorage.removeItem(TOUR_KEY); } catch { /* fine */ }
+    setTour(false);
+    if (finished) setMainTab('quests');
+    window.scrollTo({ top: 0 });
+  };
   const [questFilter, setQuestFilter] = useState<'all' | StatType>('all');
   const [isAddQuestOpen, setIsAddQuestOpen] = useState(false);
   const [editingQuest, setEditingQuest] = useState<Quest | null>(null);
@@ -2085,6 +2108,7 @@ export default function App() {
       ),
     );
     showToast(`Welcome, ${name} the ${CLASSES[creationClass].name}! Your quest begins.`);
+    startTour();
   };
 
   // Cloud sync via Character ID + password (onboarding screen).
@@ -2509,6 +2533,16 @@ export default function App() {
               <Leaf className="w-4 h-4" />
             </button>
 
+            {/* Replay the walk-through */}
+            <button
+              onClick={startTour}
+              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+              title="App tour"
+              aria-label="App tour"
+            >
+              <Compass className="w-4 h-4" />
+            </button>
+
             {/* Theme Toggle */}
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -2525,6 +2559,7 @@ export default function App() {
                 setIsMoreOpen(false);
                 setEmailInput(syncEmail || '');
               }}
+              data-tour="sync"
               title={syncEmail ? `Sync active — ${syncEmail}` : 'Cloud sync'}
               aria-label={syncEmail ? 'Sync active' : 'Cloud sync'}
               className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border text-[10px] font-mono uppercase tracking-wider cursor-pointer transition-all shrink-0 ${
@@ -2727,6 +2762,7 @@ export default function App() {
                     { icon: theme === 'dark' ? Sun : Moon, label: theme === 'dark' ? 'Light theme' : 'Dark theme', onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
                     { icon: feel.sound ? Volume2 : VolumeX, label: feel.sound ? 'Sound · on' : 'Sound · off', onClick: () => updateFeel({ sound: !feel.sound }), active: feel.sound },
                     { icon: Leaf, label: feel.calm ? 'Calm mode · on' : 'Calm mode · off', onClick: () => updateFeel({ calm: !feel.calm }), active: feel.calm },
+                    { icon: Compass, label: 'App tour', onClick: startTour },
                     { icon: FlaskConical, label: 'Diagnostics', onClick: () => setIsDiagOpen(true) },
                   ].map(({ icon: Icon, label, onClick, active }) => (
                     <button
@@ -3761,6 +3797,9 @@ export default function App() {
           onLose={resistLose}
           onClose={() => setResist(null)}
         />
+      )}
+      {hasCreatedCharacter && tour && !resist && (
+        <IntroTour name={userName} cls={userClass} look={heroLook} onTab={setMainTab} onDone={endTour} />
       )}
       {graduating && quests.find((q) => q.id === graduating) && (
         <GraduationMoment quest={quests.find((q) => q.id === graduating)!} onRaise={() => graduate(true)} onKeep={() => graduate(false)} />
