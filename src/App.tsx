@@ -1229,10 +1229,11 @@ export default function App() {
     setLedger((l) => [...l, entry]);
   };
 
-  const handleAddDebuff = (name: string, lapsePlan: string, needsMedical: boolean) => {
+  const handleAddDebuff = (name: string, lapsePlan: string, needsMedical: boolean, scene: string) => {
     const d: Debuff = {
       id: uid('db'),
       name,
+      scene,
       stage: 'mapping',
       cueRemovals: [],
       mode: 'abstinence',
@@ -1267,9 +1268,9 @@ export default function App() {
   // ---------------------------------------------------------
 
   // A shadow named mid-craving: fight first, map it later.
-  const quickAddShadow = (name: string): string => {
+  const quickAddShadow = (name: string, scene: string): string => {
     const d: Debuff = {
-      id: uid('db'), name, stage: 'mapping', cueRemovals: [], mode: 'abstinence', cleanSince: currentMockDate,
+      id: uid('db'), name, scene, stage: 'mapping', cueRemovals: [], mode: 'abstinence', cleanSince: currentMockDate,
       totalCleanDays: 0, lapsePlan: '', needsMedicalNotice: needsMedicalNotice(name), createdAt: currentMockDate,
     };
     setDebuffs((prev) => [...prev, d]);
@@ -1303,7 +1304,7 @@ export default function App() {
     } else {
       const d: Debuff = {
         id: uid('db'), name: p.name, stage: 'active', cueRemovals: [], mode: 'abstinence', cleanSince: currentMockDate, totalCleanDays: 0,
-        needsMedicalNotice: needsMedicalNotice(p.name), createdAt: currentMockDate, ...patch,
+        needsMedicalNotice: needsMedicalNotice(p.name), createdAt: currentMockDate, scene: p.scene, ...patch,
       };
       setDebuffs((prev) => [...prev, d]);
     }

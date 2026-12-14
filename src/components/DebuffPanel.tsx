@@ -8,6 +8,8 @@ import { Plus, Trash2, ShieldAlert, X, Lock, LifeBuoy, Wind, ShieldCheck, Flame 
 import { Debuff, TriggerEvent, CueRemoval } from '../types';
 import { daysBetween, getAppWideStreak } from '../utils/logic';
 import { uid } from '../utils/id';
+import FormStrip from './FormStrip';
+import { SHADOW_SCENES } from '../data/shadowScenes';
 import { needsMedicalNotice, containsDistress, CRISIS_RESOURCES } from '../utils/safety';
 
 // Points for resisting a single cue — lighter than a full urge-surf (+50),
@@ -23,7 +25,7 @@ interface DebuffPanelProps {
   currentDate: string;
   localOnly: boolean;
   onToggleLocalOnly: () => void;
-  onAddDebuff: (name: string, lapsePlan: string, needsMedical: boolean) => void;
+  onAddDebuff: (name: string, lapsePlan: string, needsMedical: boolean, scene: string) => void;
   onUpdateDebuff: (id: string, patch: Partial<Debuff>) => void;
   onDeleteDebuff: (id: string) => void;
   onAddTrigger: (t: Omit<TriggerEvent, 'id'>) => void;
@@ -550,6 +552,7 @@ export default function DebuffPanel(props: DebuffPanelProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState('');
   const [lapsePlan, setLapsePlan] = useState('');
+  const [form, setForm] = useState(SHADOW_SCENES[0].id);
   const [showCrisis, setShowCrisis] = useState(false);
 
   const medical = needsMedicalNotice(name);
@@ -565,7 +568,7 @@ export default function DebuffPanel(props: DebuffPanelProps) {
       props.showToast('Write your lapse plan first — it’s what you’ll read on a hard night.');
       return;
     }
-    onAddDebuff(n, lapsePlan.trim(), medical);
+    onAddDebuff(n, lapsePlan.trim(), medical, form);
     setName('');
     setLapsePlan('');
     setAddOpen(false);
@@ -620,6 +623,7 @@ export default function DebuffPanel(props: DebuffPanelProps) {
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="What are you removing? (e.g. infinite scroll)"
             className="w-full bg-[#0c0c1b]/60 border border-white/10 rounded px-2 py-1.5 text-[12px] text-slate-200 placeholder-slate-600 outline-none focus:border-[#d4af37]/40" />
           {medical && <MedicalNotice />}
+          <FormStrip value={form} onChange={setForm} />
           <div>
             <label className="font-mono text-[9px] text-slate-500 uppercase tracking-wider">Your lapse plan · required</label>
             <textarea value={lapsePlan} onChange={(e) => setLapsePlan(e.target.value)} rows={2}

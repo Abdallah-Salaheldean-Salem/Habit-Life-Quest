@@ -12,7 +12,8 @@ import { CRISIS_RESOURCES } from '../utils/safety';
 import { burst, playSfx, buzz } from '../utils/feedback';
 import ClassHero, { HeroGear } from './ClassHero';
 import SceneView from './SceneView';
-import { sceneFor } from '../data/shadowScenes';
+import { SHADOW_SCENES, sceneFor } from '../data/shadowScenes';
+import FormStrip from './FormStrip';
 
 type Level = 1 | 2 | 3 | 4 | 5;
 type Step = 'pick' | 'fight' | 'after' | 'won' | 'lost';
@@ -55,7 +56,7 @@ export default function ResistFlow({
   gear?: HeroGear | null;
   /** XP for a win, after Ward. */
   winXp?: number;
-  onNewShadow: (name: string) => string;
+  onNewShadow: (name: string, scene: string) => string;
   onWin: (debuffId: string, before: Level, after: Level) => void;
   onLose: (debuffId: string, before: Level) => void;
   onClose: () => void;
@@ -63,6 +64,7 @@ export default function ResistFlow({
   const [step, setStep] = useState<Step>('pick');
   const [shadowId, setShadowId] = useState<string | null>(initialShadowId ?? shadows[0]?.id ?? null);
   const [newName, setNewName] = useState('');
+  const [newScene, setNewScene] = useState(SHADOW_SCENES[0].id);
   const [adding, setAdding] = useState(shadows.length === 0);
   const [before, setBefore] = useState<Level>(4);
   const [after, setAfter] = useState<Level>(2);
@@ -72,8 +74,8 @@ export default function ResistFlow({
 
   const shadow = shadows.find((s) => s.id === shadowId) ?? null;
   const record = shadow ? shadowRecord(shadow, triggers, today) : null;
-  // Every shadow wears a horror form; a new one is previewed from the name being typed.
-  const scene = sceneFor(adding || !shadow ? { name: newName } : shadow).id;
+  // Every shadow wears a horror form; a new one wears the form picked from the strip.
+  const scene = adding || !shadow ? newScene : sceneFor(shadow).id;
   const foe = (strength: number, cls: string, opts: { animate?: boolean; beaten?: boolean; title?: string } = {}) => (
     <SceneView id={scene} strength={strength} animate={opts.animate ?? true} beaten={opts.beaten} title={opts.title} className={`${cls} aspect-[3/4] rounded-xl`} />
   );
@@ -102,7 +104,7 @@ export default function ResistFlow({
     let id = shadowId;
     if (adding) {
       if (!newName.trim()) return;
-      id = onNewShadow(newName.trim());
+      id = onNewShadow(newName.trim(), newScene);
       setShadowId(id);
       setAdding(false);
     }
@@ -170,6 +172,7 @@ export default function ResistFlow({
                 aria-label="Name of the shadow"
                 className="mx-auto mt-3 w-full max-w-xs rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-center text-sm outline-none focus:border-fuchsia-500/60" />
             )}
+            {adding && <FormStrip value={newScene} onChange={setNewScene} className="mx-auto mt-3 w-full max-w-md" />}
             {foe(record?.strength ?? 1, 'mx-auto mt-3 w-40 sm:w-48')}
             <p className="mt-1 text-center font-serif text-[15px]">How strong is it right now?</p>
             <div className="mt-2">{levels(before, setBefore, 'Urge strength')}</div>
