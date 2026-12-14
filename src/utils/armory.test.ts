@@ -143,3 +143,36 @@ describe('progress and boons', () => {
     expect([0, 99, 100, 450, 1000].map((n) => rankFor(n).name)).toEqual(['Bronze', 'Bronze', 'Silver', 'Platinum', 'Grandmaster']);
   });
 });
+
+import { applyBoons, isComeback, MIGHT_CAP, RESOLVE_CAP } from './armory';
+
+describe('Might and Resolve', () => {
+  const e = (date: string, kind?: 'full' | 'minimum' | 'reflection') => ({ id: date + (kind ?? ''), date, questId: 'q', questTitle: 'q', xp: 10, stat: 'body', difficulty: 'normal', type: 'daily', kind }) as never;
+  const none = { might: 0, fortune: 0, ward: 0, resolve: 0 };
+
+  it('a comeback is the first quest of today after a day with none, by someone who showed up before', () => {
+    expect(isComeback([e('2026-12-10')], '2026-12-14')).toBe(true);
+    expect(isComeback([e('2026-12-13')], '2026-12-14')).toBe(false); // logged yesterday
+    expect(isComeback([e('2026-12-10'), e('2026-12-14')], '2026-12-14')).toBe(false); // not the first today
+    expect(isComeback([], '2026-12-14')).toBe(false); // brand new: nothing to come back from
+    expect(isComeback([e('2026-12-10'), e('2026-12-13', 'reflection')], '2026-12-14')).toBe(true); // a reflection isn't a quest
+  });
+
+  it('Might adds % to hard quests only, capped', () => {
+    const b = { ...none, might: 10 };
+    expect(applyBoons({ id: 'x', xp: 100 }, 'hard', [], '2026-12-14', b)).toMatchObject({ xp: 110, might: 10, comeback: 0 });
+    expect(applyBoons({ id: 'x', xp: 100 }, 'normal', [], '2026-12-14', b).xp).toBe(100);
+    expect(applyBoons({ id: 'x', xp: 100 }, 'hard', [], '2026-12-14', { ...none, might: 90 }).might).toBe(MIGHT_CAP);
+  });
+
+  it('Resolve boosts the comeback quest by 5% a point, capped', () => {
+    const hist = [e('2026-12-10')];
+    expect(applyBoons({ id: 'x', xp: 100 }, 'easy', hist, '2026-12-14', { ...none, resolve: 3 })).toMatchObject({ xp: 115, comeback: 15 });
+    expect(applyBoons({ id: 'x', xp: 100 }, 'easy', hist, '2026-12-14', { ...none, resolve: 40 }).comeback).toBe(RESOLVE_CAP);
+    expect(applyBoons({ id: 'x', xp: 100 }, 'easy', [e('2026-12-13')], '2026-12-14', { ...none, resolve: 3 }).comeback).toBe(0);
+  });
+
+  it('with no boons nothing changes', () => {
+    expect(applyBoons({ id: 'x', xp: 37 }, 'hard', [e('2026-12-01')], '2026-12-14', none)).toEqual({ xp: 37, crit: false, might: 0, comeback: 0 });
+  });
+});

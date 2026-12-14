@@ -199,6 +199,9 @@ export interface LedgerEntry {
   kind?: 'full' | 'minimum' | 'friction' | 'debuff' | 'trait' | 'reflection';
   /** A critical success (Fortune, see utils/armory): paid ×1.5. */
   crit?: boolean;
+  /** Extra XP % from Might (hard quest) and Resolve (first quest after a missed day). */
+  might?: number;
+  comeback?: number;
   /** True when the Dawn Ritual's daily buff (+10% XP) was applied to this entry. */
   buffed?: boolean;
   /** Completed as the day's bounty quest (+50% XP, already included in xp). */

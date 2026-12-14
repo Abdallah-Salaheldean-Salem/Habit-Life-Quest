@@ -192,6 +192,57 @@ export function isCrit(entryId: string, fortune: number): boolean {
 /** Ward adds this % to the XP for beating a shadow. */
 export const wardBonus = (base: number, ward: number) => Math.round(base * (1 + ward / 100));
 
+/** Might adds this % to the XP of a hard quest, capped like Fortune. */
+export const MIGHT_CAP = 25;
+/** Resolve: each point adds this % to the first quest after a missed day, up to the cap. */
+export const RESOLVE_STEP = 5;
+export const RESOLVE_CAP = 50;
+
+const dayBefore = (d: string) => {
+  const t = new Date(d + 'T12:00:00Z');
+  t.setUTCDate(t.getUTCDate() - 1);
+  return t.toISOString().slice(0, 10);
+};
+
+/** The first quest of today, after a day with none, by a player who had shown up before. */
+export function isComeback(ledger: LedgerEntry[], today: string): boolean {
+  const yesterday = dayBefore(today);
+  let before = false;
+  for (const e of ledger) {
+    if (!counts(e)) continue;
+    if (e.date === today || e.date === yesterday) return false;
+    if (e.date < yesterday) before = true;
+  }
+  return before;
+}
+
+export interface BoonHit {
+  xp: number;
+  crit: boolean;
+  might: number;
+  comeback: number;
+}
+
+/**
+ * All four boons on one logged quest, in a fixed order so the result never
+ * depends on rounding luck: Might (hard quests), then Resolve (comeback),
+ * then a Fortune crit on top. `ledger` is the history before this entry.
+ */
+export function applyBoons(
+  entry: { id: string; xp: number },
+  difficulty: Quest['difficulty'],
+  ledger: LedgerEntry[],
+  today: string,
+  boons: Required<Boons>,
+): BoonHit {
+  const might = difficulty === 'hard' ? Math.min(boons.might, MIGHT_CAP) : 0;
+  const comeback = boons.resolve > 0 && isComeback(ledger, today) ? Math.min(boons.resolve * RESOLVE_STEP, RESOLVE_CAP) : 0;
+  const crit = isCrit(entry.id, boons.fortune);
+  let xp = Math.round(entry.xp * (1 + (might + comeback) / 100));
+  if (crit) xp = Math.round(xp * CRIT_FACTOR);
+  return { xp, crit, might, comeback };
+}
+
 // ---- The Starting Fire, grown ----
 
 export type FireLevel = 0 | 1 | 2 | 3 | 4 | 5;
