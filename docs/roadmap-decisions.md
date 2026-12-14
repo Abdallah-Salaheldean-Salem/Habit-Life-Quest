@@ -35,6 +35,7 @@ they showed up today, and you can send one tap of encouragement.
 
 1. ~~Retention measurement~~ (done, #68). Read it with
    `select * from hq_retention('week');` in the Supabase SQL editor.
-2. The buddy.
+2. ~~The buddy~~ (built: one friend by Character ID, hero + showed-up-today +
+   streak, one cheer a day as a push).
 
 Seasons stay out.

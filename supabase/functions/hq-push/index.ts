@@ -8,6 +8,8 @@
 //   prefs        -> update this device's timezone and reminder times    [needs login]
 //   unsubscribe  -> remove this device                                  [needs login]
 //   test         -> send this device a sample of tonight's reminder     [needs login]
+//   cheer        -> deliver the caller's cheer (recorded by hq_buddy_cheer) to
+//                   their buddy's devices, once                          [needs login]
 //   tick         -> send due reminders (pg_cron every 15 min, with the cron token)
 //
 // Reminder wording is built from the character's cloud save (see messages.ts);
@@ -15,7 +17,7 @@
 // the cron call carries no JWT, and user actions verify the token themselves.
 import webpush from 'npm:web-push@3.6.7';
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
-import { buildMessage, cleanPrefs, dueKinds, localNow, type Kind, type LastSent, type Message } from './messages.ts';
+import { buildCheer, buildMessage, cleanPrefs, dueKinds, localNow, type Kind, type LastSent, type Message } from './messages.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const db = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
@@ -167,6 +169,29 @@ Deno.serve(async (req) => {
           tag: 'hq-test',
         });
         return json({ ok });
+      }
+      case 'cheer': {
+        // Only a cheer the database recorded (one a day, to an active buddy), and only once.
+        const { data: rows } = await db.from('hq_buddy_cheers').select('to_user,day').eq('from_user', userId).eq('pushed', false)
+          .order('created_at', { ascending: false }).limit(1);
+        const c = rows?.[0];
+        if (!c) return json({ ok: false, reason: 'nothing to send' });
+        const { data: claimed } = await db.from('hq_buddy_cheers').update({ pushed: true })
+          .eq('from_user', userId).eq('day', c.day).eq('pushed', false).select('to_user');
+        if (!claimed?.length) return json({ ok: false, reason: 'already sent' });
+        const { data: pair } = await db.from('hq_buddies').select('id').eq('status', 'active')
+          .or(`and(requester.eq.${userId},recipient.eq.${c.to_user}),and(requester.eq.${c.to_user},recipient.eq.${userId})`).maybeSingle();
+        if (!pair) return json({ ok: false, reason: 'not buddies' });
+        const [{ data: from }, { data: to }, { data: subs }] = await Promise.all([
+          db.from('hq_buddy_status').select('name').eq('user_id', userId).maybeSingle(),
+          db.from('hq_buddy_status').select('day,showed_up,streak').eq('user_id', c.to_user).maybeSingle(),
+          db.from('hq_push_subscriptions').select('*').eq('user_id', c.to_user),
+        ]);
+        let sent = 0;
+        for (const s of (subs || []) as Sub[]) {
+          if (await send(s, buildCheer(from?.name, to, localNow(s.tz || 'UTC').date))) sent++;
+        }
+        return json({ ok: true, sent });
       }
       default:
         return json({ error: 'unknown action' }, 400);
