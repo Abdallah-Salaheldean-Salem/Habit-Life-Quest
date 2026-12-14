@@ -19,14 +19,14 @@ export interface ShadowScene {
 
 export const SHADOW_SCENES: ShadowScene[] = [
   { id: 'kitchen', name: 'The Starveling' },
-  { id: 'closet', name: 'The Door-Gap Thing' },
+  { id: 'closet', name: 'The Doorway Wraith' },
   { id: 'landing', name: 'The One Below the Bulb' },
   { id: 'last-train', name: 'The Faceless Passenger' },
   { id: 'watcher', name: 'The Hundred-Eyed' },
   { id: 'neighbour', name: 'The Grinning Crawler' },
   { id: 'stairs', name: 'The Rib-Spider' },
   { id: 'orderly', name: 'The Hollow Doctor', graphic: true },
-  { id: 'ward', name: 'The Night Surgeon', graphic: true },
+  { id: 'ward', name: 'The Hollow Doctor, Feeding', graphic: true },
   { id: 'unmasked', name: 'The Skinless Grin', graphic: true },
 ];
 
