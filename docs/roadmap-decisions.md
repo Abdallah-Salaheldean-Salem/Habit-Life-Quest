@@ -4,23 +4,11 @@ Decisions that shape what gets built next, so they survive between sessions.
 The rule behind all of them: Habit Quest is a coach, not a slot machine.
 No guilt, no fear of missing out, no grind, nothing bought.
 
-## Weekly boss and loot chests → "the ghost-boss"
+## Weekly boss and loot chests → scrapped
 
-**Build:** your Ghost Duel ghost (last week's you) *is* the weekly boss. Your
-quests drain its HP bar all week. Beat it and you open a chest: **pick 1 of 3**
-items you don't own yet.
-
-**Cut entirely:**
-- A separate weekly boss. The Ghost Duel and the Vow are already weekly
-  systems; a third would split attention.
-- Bosses weak to one stat. It's another rule to learn for a small nudge.
-- Embers and duplicates. Embers would be a currency, and gear already
-  tempers with use. Chests offer only items you don't own, so duplicates
-  can't happen.
-- The pity timer (a guaranteed Epic every 4 chests). Picking 1 of 3 already
-  gives control.
-- Might and Resolve as boss-only boons. Either point Might at the ghost-boss
-  or drop both. No dead "wakes with the weekly boss" text.
+Dropped entirely (December 2026), including the ghost-boss version that
+reused the Ghost Duel and the pick-1-of-3 chest. The Ghost Duel, the Vow
+and the habit-earned Armory stay as they are.
 
 ## Seasons → cut entirely
 
@@ -47,7 +35,6 @@ they showed up today, and you can send one tap of encouragement.
 
 1. ~~Retention measurement~~ (done, #68). Read it with
    `select * from hq_retention('week');` in the Supabase SQL editor.
-2. The ghost-boss with chests.
-3. The buddy.
+2. The buddy.
 
 Seasons stay out.
