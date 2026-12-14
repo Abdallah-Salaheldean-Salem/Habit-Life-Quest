@@ -93,7 +93,7 @@ import { needsMedicalNotice } from './utils/safety';
 import ArmoryCard, { gearOf } from './components/ArmoryCard';
 import RenownCard from './components/RenownCard';
 import { duelHistory, liveDuel, vowOpen } from './utils/renown';
-import { ArmoryState, EMPTY_ARMORY, cleanArmory, ArmoryProgress, perfectDays as countPerfectDays, renownOf, activeSet, collectionCount, Vow, boonsOf, isCrit, CRIT_FACTOR, wardBonus, fireLevel, isUnlocked } from './utils/armory';
+import { ArmoryState, EMPTY_ARMORY, cleanArmory, ArmoryProgress, perfectDays as countPerfectDays, renownOf, activeSet, collectionCount, Vow, boonsOf, applyBoons, wardBonus, fireLevel, isUnlocked } from './utils/armory';
 import { ALL_ARMORY, Slot, itemById } from './data/armory';
 import { JOURNEY, journeyState, oathTrack, closestTrack } from './utils/journey';
 import { buildNudge } from './utils/nudge';
@@ -1783,6 +1783,15 @@ export default function App() {
     setTimeout(() => setStreakBanner((cur) => (cur === m ? null : cur)), 4500);
   };
 
+  // Gear boons on a logged quest: Might (hard quests), Resolve (first quest
+  // after a missed day) and a Fortune crit. Mutates the new entry before it's saved.
+  const boostEntry = (entry: LedgerEntry, q: Quest) => {
+    const hit = applyBoons(entry, q.difficulty, ledger, currentMockDate, boons);
+    Object.assign(entry, { xp: hit.xp }, hit.crit ? { crit: true } : {}, hit.might ? { might: hit.might } : {}, hit.comeback ? { comeback: hit.comeback } : {});
+    const extra = [hit.might ? `⚔ Might +${hit.might}%. ` : '', hit.comeback ? `♥ Comeback strike +${hit.comeback}%. ` : ''].join('');
+    return { crit: hit.crit, extra };
+  };
+
   // Click handler for check circle: "did I log this today?"
   const handleToggleCheckCircle = (q: Quest) => {
     const alreadyLoggedToday = isLoggedToday(q.id);
@@ -1797,12 +1806,11 @@ export default function App() {
         id: uid('log'),
         bountyQuestId: bountyQuest?.id,
       });
-      const crit = isCrit(entry.id, boons.fortune);
-      if (crit) Object.assign(entry, { xp: Math.round(entry.xp * CRIT_FACTOR), crit: true });
+      const { crit, extra } = boostEntry(entry, q);
       setLedger([...ledger, entry]);
       maybeCelebrateMastery(q, entry);
       afterComplete(q, entry);
-      showToast(`${crit ? '⚡ Critical success! ' : ''}${entry.bounty ? `🎯 Bounty claimed! +${entry.xp} XP for "${q.title}"` : toast(entry.xp)}${voteLine(q, entry)}`);
+      showToast(`${crit ? '⚡ Critical success! ' : ''}${extra}${entry.bounty ? `🎯 Bounty claimed! +${entry.xp} XP for "${q.title}"` : toast(entry.xp)}${voteLine(q, entry)}`);
     };
 
     if (q.type === 'daily') {
@@ -1852,13 +1860,12 @@ export default function App() {
       id: uid('log'),
       kind: 'minimum',
     });
-    const crit = isCrit(entry.id, boons.fortune);
-    if (crit) Object.assign(entry, { xp: Math.round(entry.xp * CRIT_FACTOR), crit: true });
+    const { crit, extra } = boostEntry(entry, q);
     setLedger([...ledger, entry]);
     maybeCelebrateMastery(q, entry);
     afterComplete(q, entry);
     const min = q.intention?.minVersion;
-    showToast(`${crit ? '⚡ Critical success! ' : ''}${min ? `Never zero — did the minimum: ${min}. +${entry.xp} XP, streak kept.` : `Never zero — minimum logged. +${entry.xp} XP, streak kept.`}${voteLine(q, entry)}`);
+    showToast(`${crit ? '⚡ Critical success! ' : ''}${extra}${min ? `Never zero — did the minimum: ${min}. +${entry.xp} XP, streak kept.` : `Never zero — minimum logged. +${entry.xp} XP, streak kept.`}${voteLine(q, entry)}`);
 
     // After two scaled-down days in a row, ask whether the quest is mis-scoped.
     const prev1 = getPreviousDateStr(currentMockDate);

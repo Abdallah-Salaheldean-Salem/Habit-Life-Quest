@@ -8,7 +8,7 @@ import { Shield, Lock, Swords, Sparkles, ShieldCheck, Heart, Flame } from 'lucid
 import { LedgerEntry, UserClass } from '../types';
 import { ALL_ARMORY, RARITY, SETS, SLOTS, Slot, itemById } from '../data/armory';
 import {
-  ArmoryState, ArmoryProgress, activeSet, isUnlocked, unlockValue, unlockLabel, temper, boonsOf, TEMPER_NAMES, CRIT_CAP, FIRE_NAMES, FIRE_STEPS,
+  ArmoryState, ArmoryProgress, activeSet, isUnlocked, unlockValue, unlockLabel, temper, boonsOf, TEMPER_NAMES, CRIT_CAP, MIGHT_CAP, RESOLVE_STEP, RESOLVE_CAP, FIRE_NAMES, FIRE_STEPS,
 } from '../utils/armory';
 import { LegendTiers } from '../utils/legends';
 import ClassHero, { HeroGear } from './ClassHero';
@@ -61,10 +61,10 @@ export default function ArmoryCard({
   const nextFire = fire < 5 ? FIRE_STEPS[fire] : null;
 
   const boonChips = [
-    { k: 'might', label: 'Might', icon: Swords, v: boons.might, note: 'Wakes with the weekly boss' },
+    { k: 'might', label: 'Might', icon: Swords, v: boons.might, note: `+${Math.min(boons.might, MIGHT_CAP)}% XP on hard quests` },
     { k: 'fortune', label: 'Fortune', icon: Sparkles, v: boons.fortune, note: `${Math.min(boons.fortune, CRIT_CAP)}% chance of a critical success (+50% XP)` },
     { k: 'ward', label: 'Ward', icon: ShieldCheck, v: boons.ward, note: `+${boons.ward}% XP for every shadow beaten` },
-    { k: 'resolve', label: 'Resolve', icon: Heart, v: boons.resolve, note: 'Wakes with the weekly boss' },
+    { k: 'resolve', label: 'Resolve', icon: Heart, v: boons.resolve, note: `+${Math.min(boons.resolve * RESOLVE_STEP, RESOLVE_CAP)}% XP on your first quest after a missed day` },
   ];
 
   return (
