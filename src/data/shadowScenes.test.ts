@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, statSync } from 'fs';
 import { join } from 'path';
-import { SHADOW_SCENES, sceneById, sceneLoop, sceneStill } from './shadowScenes';
+import { SHADOW_SCENES, sceneById, sceneFor, sceneLoop, sceneStill } from './shadowScenes';
 
 describe('shadow scenes', () => {
   it('ten unique scenes, each with a still and a loop that stay small', () => {
@@ -21,9 +21,19 @@ describe('shadow scenes', () => {
     }
   });
 
-  it('graphic scenes are labelled; unknown ids fall back to the classic shadow', () => {
+  it('graphic scenes are labelled; unknown ids are not scenes', () => {
     expect(SHADOW_SCENES.filter((s) => s.graphic).map((s) => s.id)).toEqual(['orderly', 'ward', 'unmasked']);
     expect(sceneById('nope')).toBeNull();
     expect(sceneById(undefined)).toBeNull();
+  });
+
+  it('every shadow has a form: the picked one, else a steady non-graphic one from its name', () => {
+    expect(sceneFor({ name: 'Scrolling', scene: 'ward' }).id).toBe('ward');
+    const a = sceneFor({ name: 'Scrolling' });
+    expect(a.graphic).toBeFalsy();
+    expect(sceneFor({ name: '  scrolling ' }).id).toBe(a.id);
+    expect(sceneFor({ name: 'Scrolling', scene: 'nope' }).id).toBe(a.id);
+    const ids = new Set(['Sugar', 'Scrolling', 'Snoozing', 'Smoking', 'Gaming', 'Porn', 'Late nights'].map((n) => sceneFor({ name: n }).id));
+    expect(ids.size).toBeGreaterThan(2);
   });
 });

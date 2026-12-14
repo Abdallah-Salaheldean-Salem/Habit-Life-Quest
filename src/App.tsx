@@ -3006,7 +3006,7 @@ export default function App() {
 
             {/* DEBUFFS PANEL — addiction interruption */}
             <div className={`order-6 lg:order-none ${show('growth')}`}>
-              <ShadowLairs debuffs={debuffs} triggers={triggerEvents} today={currentMockDate} onFight={(id) => setResist({ shadowId: id })} onPlan={handlePlan} onScene={(id, scene) => handleUpdateDebuff(id, { scene: scene ?? undefined })} />
+              <ShadowLairs debuffs={debuffs} triggers={triggerEvents} today={currentMockDate} onFight={(id) => setResist({ shadowId: id })} onPlan={handlePlan} onScene={(id, scene) => handleUpdateDebuff(id, { scene })} />
               <DebuffPanel
                 debuffs={debuffs}
                 triggerEvents={triggerEvents}
