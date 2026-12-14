@@ -25,6 +25,8 @@ export const SHADOW_SCENES: ShadowScene[] = [
   { id: 'watcher', name: 'The Hundred-Eyed' },
   { id: 'neighbour', name: 'The Grinning Crawler' },
   { id: 'stairs', name: 'The Rib-Spider' },
+  { id: 'coat', name: 'The Coat of Eyes' },
+  { id: 'sky', name: 'The Sky That Hungers' },
   { id: 'orderly', name: 'The Hollow Doctor', graphic: true },
   { id: 'ward', name: 'The Hollow Doctor, Feeding', graphic: true },
   { id: 'unmasked', name: 'The Skinless Grin', graphic: true },

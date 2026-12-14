@@ -9,9 +9,9 @@ import { join } from 'path';
 import { SHADOW_SCENES, sceneById, sceneFor, sceneLoop, sceneStill } from './shadowScenes';
 
 describe('shadow scenes', () => {
-  it('ten unique scenes, each with a still and a loop that stay small', () => {
-    expect(SHADOW_SCENES).toHaveLength(10);
-    expect(new Set(SHADOW_SCENES.map((s) => s.id)).size).toBe(10);
+  it('twelve unique scenes, each with a still and a loop that stay small', () => {
+    expect(SHADOW_SCENES).toHaveLength(12);
+    expect(new Set(SHADOW_SCENES.map((s) => s.id)).size).toBe(12);
     for (const s of SHADOW_SCENES) {
       for (const url of [sceneStill(s.id), sceneLoop(s.id)]) {
         const file = join(__dirname, '../../public', url);
