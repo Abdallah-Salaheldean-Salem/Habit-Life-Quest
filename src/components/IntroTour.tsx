@@ -14,81 +14,94 @@ export interface TourStep {
   id: string;
   /** Tab to show first (the tour walks the player through the app). */
   tab?: TourTab;
-  /** Element to spotlight; none = a centred card. */
+  /** Element to spotlight (the first one on screen); none = a centred card. A step whose target isn't there is skipped. */
   target?: string;
+  /** Which part of the app this step belongs to, shown on the card. */
+  section: string;
   title: string;
   body: React.ReactNode;
 }
 
-/** The walk-through a new hero gets right after naming themselves and picking a class. */
+/** The walk-through a new hero gets right after naming themselves and picking a class: every tab, every part. */
 export function tourSteps(name: string, cls: UserClass): TourStep[] {
+  const C = 'Character tab';
+  const Q = 'Quests tab';
+  const G = 'Growth tab';
+  const A = 'Anywhere';
   return [
-    {
-      id: 'welcome',
-      tab: 'character',
-      title: `Welcome, ${name} the ${CLASSES[cls].name}`,
-      body: 'Habit Quest turns the small things you do every day into a legend. A one-minute walk through the app, then you start.',
-    },
-    {
-      id: 'hero',
-      tab: 'character',
-      target: '#character-panel',
-      title: 'This is you',
-      body: 'Every quest you log earns XP in one of five areas: Body, Mind, Career, Spirit and Hobby. Level up and your hero grows with you.',
-    },
-    {
-      id: 'fire',
-      tab: 'quests',
-      target: '#journey-card',
-      title: 'Your first week: the Starting Fire',
-      body: 'Five small steps that get you going. Each one tells you what to do today and what you earn for it.',
-    },
-    {
-      id: 'quests',
-      tab: 'quests',
-      target: '#quest-log-card',
-      title: 'Pick your quests',
-      body: 'Tap a node in the tree to make it a daily quest, or use Paths for a ready-made plan. Start smaller than feels worthy. To log one, tap its check, or swipe right on a phone. On a hard day the minimum version counts too.',
-    },
-    {
-      id: 'shadows',
-      tab: 'growth',
-      target: '#shadow-lairs',
-      title: 'Name your shadows',
-      body: 'Something you want less of, like scrolling, sugar or putting things off, becomes a shadow. Give it a form, find what it gives you, and pick a swap.',
-    },
-    {
-      id: 'resist',
-      tab: 'growth',
-      target: '#resist-fab',
-      title: 'When an urge hits, Resist',
-      body: 'Tap Resist and breathe for 90 seconds. Urges rise and fall like a wave. Ride it out and the shadow weakens.',
-    },
-    {
-      id: 'rewards',
-      tab: 'character',
-      target: '#legend-card',
-      title: 'Everything here is earned',
-      body: 'Your legend, your gear in the Armory and your Renown come from real habits only. Nothing is bought, and nothing is lost on a bad week.',
-    },
-    {
-      id: 'sync',
-      target: '[data-tour="sync"]',
-      title: 'Keep it safe',
-      body: 'Your data stays on this device. Use Sync to back it up and play on other devices with a Character ID. Reminders are in the menu.',
-    },
-    {
-      id: 'go',
-      tab: 'quests',
-      title: 'Strike the flint',
-      body: 'Your first step: pick one quest and log it today. That lights your Starting Fire.',
-    },
+    { id: 'welcome', section: 'Welcome', tab: 'character', title: `Welcome, ${name} the ${CLASSES[cls].name}`,
+      body: 'Habit Quest turns the small things you do every day into a legend. Here is everything in the app: three tabs and a few tools. About two minutes.' },
+
+    { id: 'tab-character', section: C, tab: 'character', target: '[data-tour="tab-character"]', title: 'Character: who you are becoming',
+      body: 'Your hero, your progress and everything you have earned. Switch tabs here any time.' },
+    { id: 'hero', section: C, tab: 'character', target: '#character-panel', title: 'Your hero',
+      body: 'Every quest earns XP in one of five areas: Body, Mind, Career, Spirit and Hobby. Level up and your hero grows. The pencil edits your name, class and look.' },
+    { id: 'balance', section: C, tab: 'character', target: '#balance-panel', title: 'Balance',
+      body: 'Where your effort goes, over 7 days, 30 days or all time. A lopsided shape shows what you are neglecting.' },
+    { id: 'achievements', section: C, tab: 'character', target: '#achievements-panel', title: 'Achievements',
+      body: 'Milestones for showing up: first steps, streaks, levels and more.' },
+    { id: 'legend', section: C, tab: 'character', target: '#legend-card', title: 'Your legend',
+      body: 'Your class has a four-chapter story. Each piece of your hero unlocks as you build habits. Tap Peek to see what is coming.' },
+    { id: 'armory', section: C, tab: 'character', target: '#armory', title: 'The Armory',
+      body: 'Weapons, armour, cloaks and charms, each earned by a real habit and never bought. Equip them to change your look. Gear gives boons: Might, Fortune, Ward and Resolve add bonus XP.' },
+    { id: 'renown', section: C, tab: 'character', target: '#renown-card', title: 'Renown and the Ghost Duel',
+      body: 'Each week you race your own last week. Beat your ghost to earn Renown, which never goes down. Choose a Vow early in the week to set the challenge.' },
+    { id: 'identity', section: C, tab: 'character', target: '#identity-card', title: 'Who you are becoming',
+      body: 'Each quest is a vote for the person you want to be. Your votes add up here.' },
+    { id: 'recap', section: C, tab: 'character', target: '#weekly-recap', title: 'Weekly recap',
+      body: 'Every Sunday: your week in one card, with your best day, your streak and what to try next.' },
+    { id: 'chronicle', section: C, tab: 'character', target: '#chronicle-panel', title: 'Chronicle',
+      body: 'Every day you have logged, as a calendar. Tap a day to replay it. Streak shields protect a missed day.' },
+
+    { id: 'tab-quests', section: Q, tab: 'quests', target: '[data-tour="tab-quests"]', title: 'Quests: what you do each day',
+      body: 'Your habits live here. This is where you log them.' },
+    { id: 'fire', section: Q, tab: 'quests', target: '#journey-card', title: 'Your first week: the Starting Fire',
+      body: 'Five small steps that get you going. Each one tells you what to do today and what you earn.' },
+    { id: 'views', section: Q, tab: 'quests', target: '[data-tour="quest-views"]', title: 'Tree, Paths and List',
+      body: 'Tree: tap a node to make it a quest. Paths: ready-made plans, or forge your own. List: your quests. Tap the check, or swipe right on a phone, to log one. On a hard day the minimum version counts.' },
+    { id: 'pacts', section: Q, tab: 'quests', target: '#pacts', title: 'Pacts',
+      body: 'Set your own rule for a quest, like "if I miss, I do ten push-ups". Your words, your rule.' },
+    { id: 'dawn', section: Q, tab: 'quests', target: '[data-tour="dawn"]', title: 'Dawn Ritual',
+      body: 'A short morning checklist. Finish it and the rest of the day earns bonus XP.' },
+    { id: 'campfire', section: Q, tab: 'quests', target: '[data-tour="campfire"]', title: 'The Campfire',
+      body: 'Your evening: one line about what went well banks the day, even if nothing else did.' },
+    { id: 'mvd', section: Q, tab: 'quests', target: '[data-tour="mvd"]', title: 'Minimum Viable Day',
+      body: 'Six tiny daily pillars in one tap, for when you want a simple, complete day.' },
+    { id: 'season', section: Q, tab: 'quests', target: '[data-tour="season"]', title: 'Season Loadout',
+      body: 'A ready-made set of quests for a 12-week focus.' },
+    { id: 'ledger', section: Q, tab: 'quests', target: '#ledger-stats-panel', title: 'Your ledger',
+      body: 'Total XP, quests cleared and your day streak at a glance.' },
+
+    { id: 'tab-growth', section: G, tab: 'growth', target: '[data-tour="tab-growth"]', title: 'Growth: what you want less of',
+      body: 'Habits to break and the person you are growing into.' },
+    { id: 'shadows', section: G, tab: 'growth', target: '#shadow-lairs', title: 'Name your shadows',
+      body: 'Something you want less of, like scrolling or sugar, becomes a shadow. Give it a form, find what it gives you, and pick a swap.' },
+    { id: 'debuffs', section: G, tab: 'growth', target: '#debuffs-panel', title: 'Map it first',
+      body: 'Log when and where an urge hits for two weeks before you fight it. Write a plan for a slip. Need help now? Support is always one tap away here.' },
+    { id: 'traits', section: G, tab: 'growth', target: '#traits-panel', title: 'Traits',
+      body: 'Pick a facet of who you want to be, tie it to habits you already do, and check in once a week.' },
+
+    { id: 'resist', section: A, tab: 'growth', target: '#resist-fab', title: 'When an urge hits, Resist',
+      body: 'On every tab. Tap Resist and breathe for 90 seconds. Urges rise and fall like a wave. Ride it out and the shadow weakens.' },
+    { id: 'reminders', section: A, target: '[data-tour="reminders"]', title: 'Reminders and settings',
+      body: 'Turn on reminders, even when the app is closed. Sound, Calm mode, theme and this tour live here too.' },
+    { id: 'sync', section: A, target: '[data-tour="sync"]', title: 'Keep it safe',
+      body: 'Your data stays on this device. Sync backs it up and lets you play on other devices with a Character ID.' },
+
+    { id: 'go', section: 'Ready', tab: 'quests', title: 'Strike the flint',
+      body: 'Your first step: pick one quest and log it today. That lights your Starting Fire.' },
   ];
 }
 
 const PAD = 8;
 /** On screen at all (fixed elements included, which have no offsetParent). */
 const shown = (el: Element | null): el is HTMLElement => !!el && el.getClientRects().length > 0;
+/** The first element matching `sel` that is actually on screen (the phone and desktop navs share anchors). */
+const find = (sel?: string): HTMLElement | null => {
+  if (!sel) return null;
+  for (const el of Array.from(document.querySelectorAll(sel))) if (shown(el)) return el as HTMLElement;
+  return null;
+};
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 /**
@@ -121,11 +134,15 @@ export default function IntroTour({
   });
   const step = steps[i];
   const last = i === steps.length - 1;
+  // Count only the parts this player has (no pacts yet → that step is skipped and not counted).
+  const avail = steps.filter((s) => !s.target || (typeof document !== 'undefined' && document.querySelector(s.target)));
+  const pos = Math.max(1, avail.indexOf(step) + 1);
   const smooth = !reducedMotion();
 
+  const dir = useRef<1 | -1>(1);
   const measure = useCallback(() => {
-    const el = step.target ? (document.querySelector(step.target) as HTMLElement | null) : null;
-    setRect(shown(el) ? el.getBoundingClientRect() : null);
+    const el = find(step.target);
+    setRect(el ? el.getBoundingClientRect() : null);
   }, [step.target]);
 
   // Go to the step's tab, then bring its target into view.
@@ -134,8 +151,15 @@ export default function IntroTour({
     setRect(null);
     let raf = 0;
     const t = setTimeout(() => {
-      const el = step.target ? (document.querySelector(step.target) as HTMLElement | null) : null;
-      if (shown(el)) {
+      const el = find(step.target);
+      // Not there for this player yet (e.g. no pacts): move on the way we were going.
+      if (step.target && !el) {
+        const j = i + dir.current;
+        if (j >= 0 && j < steps.length) setI(j);
+        else dir.current = (dir.current * -1) as 1 | -1;
+        return;
+      }
+      if (el) {
         const tall = el.getBoundingClientRect().height > window.innerHeight * 0.55;
         el.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'auto' });
         if (tall) window.scrollBy(0, -72); // clear the sticky header
@@ -165,8 +189,15 @@ export default function IntroTour({
     nextRef.current?.focus({ preventScroll: true });
   }, [i]);
 
-  const next = () => (last ? onDone(true) : setI(i + 1));
-  const back = () => i > 0 && setI(i - 1);
+  const next = () => {
+    dir.current = 1;
+    if (last) onDone(true);
+    else setI(i + 1);
+  };
+  const back = () => {
+    dir.current = -1;
+    if (i > 0) setI(i - 1);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -239,15 +270,13 @@ export default function IntroTour({
           <ClassHero cls={cls} look={look} bust backdrop={false} className="mx-auto mb-2 h-20 w-20 rounded-full border border-[#d4af37]/40 bg-[#0c0c1b]" title={name} />
         )}
         <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#d4af37]/80">
-          {i + 1} of {steps.length}
+          {step.section} · {pos} of {avail.length}
         </p>
         <h2 id="tour-title" className="mt-1 pr-6 font-serif text-lg font-bold leading-snug text-slate-100">{step.title}</h2>
         <p id="tour-body" className="mt-1.5 text-sm leading-relaxed text-slate-300">{step.body}</p>
         <div className="mt-4 flex items-center gap-2">
-          <div className="flex flex-1 gap-1" aria-hidden>
-            {steps.map((s, n) => (
-              <span key={s.id} className={`h-1.5 rounded-full ${n === i ? 'w-4 bg-[#d4af37]' : n < i ? 'w-1.5 bg-[#d4af37]/50' : 'w-1.5 bg-white/15'}`} />
-            ))}
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10" aria-hidden>
+            <div className={`h-full rounded-full bg-gradient-to-r from-[#aa7c11] to-[#d4af37] ${smooth ? 'transition-[width] duration-300' : ''}`} style={{ width: `${(pos / avail.length) * 100}%` }} />
           </div>
           {i > 0 && (
             <button type="button" onClick={back} aria-label="Back" className="rounded-lg border border-white/15 p-2 text-slate-300 hover:bg-white/5 cursor-pointer">

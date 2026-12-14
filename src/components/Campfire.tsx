@@ -59,6 +59,7 @@ export default function Campfire({
   if (quests.length === 0 && !open) {
     return (
       <button
+        data-tour="campfire"
         onClick={() => setExpanded(true)}
         className="mb-5 flex w-full items-center gap-2 rounded-lg border border-orange-500/20 bg-orange-500/5 px-3.5 py-2 text-left transition-all hover:border-orange-400/40"
       >
@@ -117,6 +118,7 @@ export default function Campfire({
 
   return (
     <div
+      data-tour="campfire"
       className={`mb-6 rounded-xl border p-4 transition-all ${
         prominent
           ? 'border-orange-500/40 bg-gradient-to-b from-orange-600/12 to-transparent shadow-[0_0_28px_rgba(234,88,12,0.14)]'

@@ -75,7 +75,7 @@ function MvdLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], lab
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
+    <div data-tour="mvd" className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3">
         <button
           type="button"
@@ -178,7 +178,7 @@ function SeasonLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], 
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
+    <div data-tour="season" className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3">
         <button
           type="button"

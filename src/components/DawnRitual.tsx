@@ -57,6 +57,7 @@ export default function DawnRitual({
   if (quests.length === 0 && !open) {
     return (
       <button
+        data-tour="dawn"
         onClick={() => setExpanded(true)}
         className="mb-5 flex w-full items-center gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3.5 py-2 text-left transition-all hover:border-amber-400/40"
       >
@@ -77,6 +78,7 @@ export default function DawnRitual({
   if (complete && !open) {
     return (
       <button
+        data-tour="dawn"
         onClick={() => setExpanded(true)}
         className="mb-5 flex w-full items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-left transition-all hover:border-amber-400/50"
         title="Edit the Dawn Ritual"
@@ -98,6 +100,7 @@ export default function DawnRitual({
 
   return (
     <div
+      data-tour="dawn"
       className={`mb-6 rounded-xl border p-4 transition-all ${
         prominent
           ? 'border-amber-500/40 bg-gradient-to-b from-amber-500/10 to-transparent shadow-[0_0_24px_rgba(245,158,11,0.12)]'

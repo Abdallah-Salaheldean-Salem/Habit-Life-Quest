@@ -271,8 +271,15 @@ export default function App() {
   });
   const startTour = () => {
     try { localStorage.setItem(TOUR_KEY, 'pending'); } catch { /* still show it this time */ }
+    // Clear the stage: nothing may sit over the app while the tour points at it.
+    setIsEditingCharacter(false);
     setIsSyncOpen(false);
     setIsMoreOpen(false);
+    setIsRemindersOpen(false);
+    setIsDiagOpen(false);
+    setIsAddQuestOpen(false);
+    setIsForgeOpen(false);
+    setResist(null);
     setTour(true);
   };
   const endTour = (finished: boolean) => {
@@ -841,6 +848,7 @@ export default function App() {
     setDebuffs([]);
     setTriggerEvents([]);
     setHasCreatedCharacter(false);
+    setIsEditingCharacter(false);
     setTraitGoals([]);
     setCustomPaths([]);
     setDeletedIds([]);
@@ -2514,6 +2522,7 @@ export default function App() {
                   : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
               }`}
               title="Reminders"
+              data-tour="reminders"
             >
               <Bell className="w-4 h-4" />
             </button>
@@ -2754,6 +2763,7 @@ export default function App() {
                 isMoreOpen ? 'border-[#d4af37]/50 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70'
               }`}
               title="More"
+              data-tour="reminders"
               aria-label="More options"
               aria-expanded={isMoreOpen}
             >
@@ -2803,6 +2813,7 @@ export default function App() {
             ] as const).map((t) => (
               <button
                 key={t.key}
+                data-tour={`tab-${t.key}`}
                 onClick={() => setMainTab(t.key)}
                 className={`rounded-full px-4 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-all sm:px-6 sm:text-[11px] ${
                   mainTab === t.key
@@ -3160,7 +3171,7 @@ export default function App() {
                     </div>
                   )}
                   {/* View switch — full-width segmented control on phones */}
-                  <div role="tablist" aria-label="Quest view" className="order-first sm:order-none w-full sm:w-auto grid grid-cols-3 sm:flex items-center bg-[#1a1a2e] rounded-lg sm:rounded border border-white/5 p-1">
+                  <div role="tablist" aria-label="Quest view" data-tour="quest-views" className="order-first sm:order-none w-full sm:w-auto grid grid-cols-3 sm:flex items-center bg-[#1a1a2e] rounded-lg sm:rounded border border-white/5 p-1">
                     <button
                       role="tab"
                       aria-selected={questViewMode === 'tree'}
@@ -3984,6 +3995,7 @@ export default function App() {
             return (
               <button
                 key={key}
+                data-tour={`tab-${key}`}
                 onClick={() => {
                   if (active) window.scrollTo({ top: 0, behavior: 'smooth' });
                   else { setMainTab(key); window.scrollTo({ top: 0 }); }
