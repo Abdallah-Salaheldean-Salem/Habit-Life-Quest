@@ -142,16 +142,28 @@ export default function ResistFlow({
     </div>
   );
 
+  // Phones: one column, top → stage → bottom. PC (lg+): the stage (the shadow) fills
+  // the left column; the title and controls sit on the right, so nothing falls
+  // below the fold and the window keeps one size through every step.
+  const layout = (top: React.ReactNode, stage: React.ReactNode, bottom: React.ReactNode) => (
+    <>
+      <div className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:min-h-0 lg:flex-col lg:justify-end">{top}</div>
+      <div data-resist-stage className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:min-h-0 lg:items-center lg:justify-center">{stage}</div>
+      <div className="contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:pb-1">{bottom}</div>
+    </>
+  );
+  const BIG = ' lg:mt-0 lg:h-full lg:max-h-[560px] lg:w-auto';
+
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#050510]/90 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="resist-title">
-      <div id="resist" className="relative flex h-full w-full max-w-[760px] flex-col overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,#1c0d26,#08080f_70%)] px-4 py-6 text-slate-200 sm:h-auto sm:max-h-[94vh] sm:rounded-3xl sm:border sm:border-[#3b1f45] sm:px-9 sm:py-7">
+      <div id="resist" className="relative flex h-full w-full max-w-[760px] flex-col overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,#1c0d26,#08080f_70%)] px-4 py-6 text-slate-200 sm:h-auto sm:max-h-[94vh] sm:rounded-3xl sm:border sm:border-[#3b1f45] sm:px-9 sm:py-7 lg:grid lg:h-[min(640px,calc(100vh-40px))] lg:max-h-none lg:max-w-[1040px] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-2 lg:overflow-hidden lg:bg-[radial-gradient(circle_at_25%_45%,#1c0d26,#08080f_70%)] lg:px-10 lg:py-8">
         {step !== 'fight' && (
           <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded p-2 text-slate-500 hover:text-slate-200 cursor-pointer">
             <X className="h-4 w-4" />
           </button>
         )}
 
-        {step === 'pick' && (
+        {step === 'pick' && layout(
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">An urge hit. Name the shadow.</p>
             <div className="mt-3 flex flex-wrap justify-center gap-1.5">
@@ -173,32 +185,36 @@ export default function ResistFlow({
                 className="mx-auto mt-3 w-full max-w-xs rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-center text-sm outline-none focus:border-fuchsia-500/60" />
             )}
             {adding && <FormStrip value={newScene} onChange={setNewScene} className="mx-auto mt-3 w-full max-w-md" />}
-            {foe(record?.strength ?? 1, 'mx-auto mt-3 w-40 sm:w-48')}
-            <p className="mt-1 text-center font-serif text-[15px]">How strong is it right now?</p>
+          </>,
+          foe(record?.strength ?? 1, 'mx-auto mt-3 w-40 sm:w-48' + BIG),
+          <>
+            <p className="mt-1 text-center font-serif text-[15px] lg:mt-5">How strong is it right now?</p>
             <div className="mt-2">{levels(before, setBefore, 'Urge strength')}</div>
-            <div className="flex-1" />
+            <div className="flex-1 lg:hidden" />
             <button type="button" onClick={begin} disabled={adding ? !newName.trim() : !shadowId}
               className="mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] disabled:opacity-40 cursor-pointer">
               Stand your ground
             </button>
             <p className="mt-2 text-center font-serif text-xs italic text-slate-500">No shame either way. Just honest.</p>
-          </>
+          </>,
         )}
 
-        {step === 'fight' && shadow && (
+        {step === 'fight' && shadow && layout(
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Hold the line · {mmss}</p>
             <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">{shadow.name}</p>
             {bar(hp)}
-            <div className="relative mx-auto mt-3 w-full max-w-sm">
-              {foe(hp, 'w-full', { animate: true, title: shadow.name })}
+          </>,
+          <div className="relative mx-auto mt-3 w-full max-w-sm lg:mt-0 lg:aspect-[3/4] lg:h-full lg:max-h-[560px] lg:w-auto lg:max-w-none">
+              {foe(hp, 'w-full lg:h-full', { animate: true, title: shadow.name })}
               <div className="absolute bottom-3 left-1/2 flex h-16 w-16 -translate-x-1/2 items-center justify-center sm:h-20 sm:w-20" aria-live="polite">
                 <div className="absolute inset-0 rounded-full border border-emerald-300/70 bg-black/50" style={{ transform: `scale(${inhale ? 1 : 0.6})`, transition: 'transform 5s ease-in-out' }} />
                 <span className="relative text-center font-mono text-[9px] font-bold uppercase leading-tight tracking-widest text-emerald-200">Breathe<br />{inhale ? 'in' : 'out'}</span>
               </div>
               <ClassHero cls={userClass} look={heroLook} tiers={tiers} gear={gear} bust backdrop={false} className="absolute bottom-3 left-3 h-10 w-10 rounded-full border border-[#d4af37]/50 bg-[#0c0c1b]" title="Your hero" />
-            </div>
-            <p className="mx-auto mt-2 max-w-md text-center font-serif text-sm italic text-slate-300">The urge is a wave. It rises, crests, and falls on its own.</p>
+          </div>,
+          <>
+            <p className="mx-auto mt-2 max-w-md lg:mt-4 text-center font-serif text-sm italic text-slate-300">The urge is a wave. It rises, crests, and falls on its own.</p>
             <div className="mx-auto mt-3 w-full max-w-md rounded-xl border border-emerald-500/30 bg-[#0d1f19] px-3.5 py-2.5">
               <p className="font-mono text-[9px] font-bold tracking-[0.14em] text-emerald-400">YOUR SWAP</p>
               <p className="mt-0.5 text-sm font-semibold">{shadow.replacement || 'Walk to the window. Drink a glass of water.'}</p>
@@ -208,7 +224,7 @@ export default function ResistFlow({
                 <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Stopping some substances suddenly can be dangerous. Please involve a doctor.
               </p>
             )}
-            <div className="flex-1" />
+            <div className="flex-1 lg:hidden" />
             <div className="mx-auto mt-4 flex w-full max-w-md items-center justify-between">
               <button type="button" onClick={lose} className="font-mono text-[11px] text-slate-500 underline cursor-pointer">It got me</button>
               <button type="button" onClick={() => setStep('after')} className="rounded-lg bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-4 py-2.5 font-sans text-[11px] font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
@@ -228,30 +244,30 @@ export default function ResistFlow({
                 ))}
               </ul>
             )}
-          </>
+          </>,
         )}
 
-        {step === 'after' && (
+        {step === 'after' && layout(
+          <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-300">And now — how strong is it?</p>,
+          foe(after / 5, 'mx-auto mt-3 w-36 sm:w-44' + BIG),
           <>
-            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-300">And now — how strong is it?</p>
-            {foe(after / 5, 'mx-auto mt-3 w-36 sm:w-44')}
-            <p className="mt-1 text-center font-serif text-sm italic text-slate-400">Notice the drop. That drop is the skill growing.</p>
+            <p className="mt-1 lg:mt-4 text-center font-serif text-sm italic text-slate-400">Notice the drop. That drop is the skill growing.</p>
             <div className="mt-3">{levels(after, setAfter, 'Urge strength now')}</div>
-            <div className="flex-1" />
+            <div className="flex-1 lg:hidden" />
             <button type="button" onClick={win} className="mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
               I rode it out
             </button>
-          </>
+          </>,
         )}
 
-        {step === 'won' && shadow && record && (
+        {step === 'won' && shadow && record && layout(
+          <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d4af37]">Shadow beaten</p>,
+          <div className="mt-2 flex items-end justify-center gap-6 lg:mt-0">
+            <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-32 sm:w-44 lg:w-60 aspect-[2/3]" title="Your hero" />
+            {foe(0, 'w-24 sm:w-32 lg:w-40', { beaten: true })}
+          </div>,
           <>
-            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d4af37]">Shadow beaten</p>
-            <div className="mt-2 flex items-end justify-center gap-6">
-              <ClassHero cls={userClass} look={heroLook} tiers={tiers} fire={fire} gear={gear} idle className="w-32 sm:w-44 aspect-[2/3]" title="Your hero" />
-              {foe(0, 'w-24 sm:w-32', { beaten: true })}
-            </div>
-            <h2 className="mt-1 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{winXp} XP · Willpower +1</h2>
+            <h2 className="mt-1 lg:mt-4 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{winXp} XP · Willpower +1</h2>
             <p className="mt-1 text-center font-serif text-sm italic text-slate-300">
               You’ve beaten <b className="not-italic">{shadow.name}</b> {record.wins} {record.wins === 1 ? 'time' : 'times'}. {before > after ? `It dropped from ${before} to ${after} tonight.` : 'It gets weaker every time.'}
             </p>
@@ -272,18 +288,18 @@ export default function ResistFlow({
                 <p className="mt-1 font-mono text-[9px] tracking-widest text-slate-500">{Math.min(willpower, UNSHAKABLE)} / {UNSHAKABLE} shadows beaten</p>
               </div>
             </div>
-            <div className="flex-1" />
+            <div className="flex-1 lg:hidden" />
             <button type="button" onClick={onClose} className="mx-auto mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-6 py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
               Back to the quest
             </button>
-          </>
+          </>,
         )}
 
-        {step === 'lost' && shadow && record && (
+        {step === 'lost' && shadow && record && layout(
+          <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">The shadow won this round</p>,
+          foe(record.strength, 'mx-auto mt-3 w-36 sm:w-44' + BIG),
           <>
-            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">The shadow won this round</p>
-            {foe(record.strength, 'mx-auto mt-3 w-36 sm:w-44')}
-            <p className="mx-auto mt-2 max-w-md text-center font-serif text-sm italic text-slate-300">
+            <p className="mx-auto mt-2 lg:mt-4 max-w-md text-center font-serif text-sm italic text-slate-300">
               That’s one round, not the fight. Your {record.wins} {record.wins === 1 ? 'win stays' : 'wins stay'} — they’re never wiped.
             </p>
             {shadow.lapsePlan && (
@@ -293,11 +309,11 @@ export default function ResistFlow({
               </div>
             )}
             <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-emerald-300">+{HONEST_XP} XP for logging it honestly</p>
-            <div className="flex-1" />
+            <div className="flex-1 lg:hidden" />
             <button type="button" onClick={onClose} className="mx-auto mt-5 rounded-xl border border-white/15 px-6 py-3 font-sans text-xs font-bold uppercase tracking-widest text-slate-200 cursor-pointer">
               Back to the quest
             </button>
-          </>
+          </>,
         )}
       </div>
     </div>
