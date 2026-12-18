@@ -82,6 +82,7 @@ import LegendCard from './components/LegendCard';
 import ChapterMoment from './components/ChapterMoment';
 import JourneyCard from './components/JourneyCard';
 import IntroTour from './components/IntroTour';
+import QuickIntro from './components/QuickIntro';
 import BuddyCard from './components/BuddyCard';
 import OathMoment from './components/OathMoment';
 import ResistFlow from './components/ResistFlow';
@@ -282,6 +283,24 @@ export default function App() {
     setIsForgeOpen(false);
     setResist(null);
     setTour(true);
+  };
+  // The short first-run introduction (before the optional full tour). 'pending' survives a reload.
+  const INTRO_KEY = 'habitquest:intro';
+  const [intro, setIntro] = useState(() => {
+    try {
+      return localStorage.getItem('habitquest:intro') === 'pending';
+    } catch {
+      return false;
+    }
+  });
+  const endIntro = (then: 'explore' | 'tour') => {
+    try { localStorage.removeItem(INTRO_KEY); } catch { /* fine */ }
+    setIntro(false);
+    if (then === 'tour') startTour();
+    else {
+      setMainTab('quests');
+      window.scrollTo({ top: 0 });
+    }
   };
   const endTour = (finished: boolean) => {
     try { localStorage.removeItem(TOUR_KEY); } catch { /* fine */ }
@@ -2124,7 +2143,9 @@ export default function App() {
       ),
     );
     showToast(`Welcome, ${name} the ${CLASSES[creationClass].name}! Your quest begins.`);
-    startTour();
+    // A short introduction first; the full tour is the player's choice at its end.
+    try { localStorage.setItem(INTRO_KEY, 'pending'); } catch { /* still show it this time */ }
+    setIntro(true);
   };
 
   // Cloud sync via Character ID + password (onboarding screen).
@@ -3825,6 +3846,19 @@ export default function App() {
           onWin={resistWin}
           onLose={resistLose}
           onClose={() => setResist(null)}
+        />
+      )}
+      {hasCreatedCharacter && intro && !tour && !resist && (
+        <QuickIntro
+          name={userName}
+          cls={userClass}
+          look={heroLook}
+          quests={quests.filter((q) => q.active)}
+          isLoggedToday={isLoggedToday}
+          onAddQuest={handleAddQuest}
+          onLog={(q) => { if (!isLoggedToday(q.id)) handleToggleCheckCircle(q); }}
+          onExplore={() => endIntro('explore')}
+          onTour={() => endIntro('tour')}
         />
       )}
       {hasCreatedCharacter && tour && !resist && (
