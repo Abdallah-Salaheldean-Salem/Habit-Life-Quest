@@ -113,6 +113,7 @@ import {
   ReminderKey,
 } from './utils/reminders';
 import { ACHIEVEMENTS } from './utils/achievements';
+import { useIsDesktop, useMediaQuery, useStickyTop } from './utils/useMedia';
 
 // Split out of the initial bundle — a modal and a one-off overlay that only
 // mount on demand, so their code (and confetti) loads when first needed.
@@ -262,6 +263,11 @@ export default function App() {
   const [isForgeOpen, setIsForgeOpen] = useState(false);
   const [editingPath, setEditingPath] = useState<CustomPath | null>(null);
   const [mainTab, setMainTab] = useState<'quests' | 'character' | 'growth'>('character');
+  // PC layout: the side column sticks while the main column scrolls.
+  const isDesktop = useIsDesktop();
+  const isWide = useMediaQuery('(min-width: 1536px)');
+  const sideRef = useRef<HTMLDivElement>(null);
+  const sideTop = useStickyTop(sideRef, 88, isDesktop && mainTab !== 'growth');
   // The walk-through after creating a hero. 'pending' survives a reload mid-tour.
   const TOUR_KEY = 'habitquest:tour';
   const [tour, setTour] = useState(() => {
@@ -317,6 +323,8 @@ export default function App() {
   const [isDiagOpen, setIsDiagOpen] = useState(false);
   // Phones list unlocked achievements and fold the locked ones behind a toggle.
   const [showLockedAch, setShowLockedAch] = useState(false);
+  // PC badge grid: the badge being pointed at (or tapped), shown below the grid.
+  const [achFocus, setAchFocus] = useState<string | null>(null);
   const [reminders, setReminders] = useState<ReminderSettings>(() => loadReminders());
   const [isEditingCharacter, setIsEditingCharacter] = useState(false);
   const [editName, setEditName] = useState('Abdallah');
@@ -1671,8 +1679,9 @@ export default function App() {
   }
 
   // Check achievements unlocks
-  const unlockedAchievementsCount = ACHIEVEMENTS.reduce((count, ach) => {
-    const isUnlocked = ach.check({
+  const achievementStates = ACHIEVEMENTS.map((ach) => ({
+    ach,
+    isUnlocked: ach.check({
       ledger,
       quests,
       level: levelProgress.level,
@@ -1683,9 +1692,9 @@ export default function App() {
       triggerEvents,
       traitGoals,
       resistStreak,
-    });
-    return count + (isUnlocked ? 1 : 0);
-  }, 0);
+    }),
+  }));
+  const unlockedAchievementsCount = achievementStates.filter((a) => a.isUnlocked).length;
 
   // Calculate effort distribution for Radar & Balance Chart based on timeframe
   const getEffortForTimeframe = (daysLimit: number | null) => {
@@ -2468,6 +2477,43 @@ export default function App() {
     );
   }
 
+  // The day's tools (first-week journey, pacts, Dawn and Campfire rituals,
+  // today's bounty): above the quests on phones, in the side column on PC.
+  const questTools = (
+    <>
+      {hasCreatedCharacter && journey.show && (
+        <JourneyCard journey={journey} legend={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} />
+      )}
+      {hasCreatedCharacter && <PactsCard quests={quests} ledger={ledger} today={currentMockDate} onSetPact={setQuestPact} onPay={payPact} />}
+
+      {/* DAY / NIGHT RITUALS — shown above both views so the active
+          ritual is front-and-center: Dawn before 9 AM, Campfire after 8 PM. */}
+      {(() => {
+        const dawn = (
+          <DawnRitual key="dawn" quests={dawnQuests} ledger={ledger} currentDate={currentMockDate} phase={dayPhase} userClass={userClass} isLoggedToday={isLoggedToday} onToggle={handleToggleCheckCircle} onAddStep={(t, st) => handleAddRitualStep('dawn', t, st)} onDeleteStep={handleDeleteQuest} />
+        );
+        const camp = (
+          <Campfire key="campfire" quests={campfireQuests} currentDate={currentMockDate} phase={dayPhase} userClass={userClass} isLoggedToday={isLoggedToday} onToggle={handleToggleCheckCircle} todaysReflection={todaysReflection} onReflect={handleReflect} onAddStep={(t, st) => handleAddRitualStep('campfire', t, st)} onDeleteStep={handleDeleteQuest} />
+        );
+        return dayPhase === 'campfire' ? [camp, dawn] : [dawn, camp];
+      })()}
+
+      {/* TODAY'S BOUNTY */}
+      {bountyQuest && (
+        <div data-testid="bounty-banner" className="mb-6 flex items-center gap-3 rounded-xl border border-[#d4af37]/30 bg-gradient-to-r from-[#d4af37]/10 to-transparent px-3 py-2.5">
+          <Target className={`h-5 w-5 shrink-0 text-[#d4af37] ${bountyDone ? '' : 'animate-pulse'}`} />
+          <div className="min-w-0 flex-1">
+            <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#d4af37]">Today's bounty · +50% XP</p>
+            <p className="truncate text-xs text-slate-200">{bountyQuest.title}</p>
+          </div>
+          <span className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider ${bountyDone ? 'text-emerald-300' : 'text-slate-500'}`}>
+            {bountyDone ? 'Claimed ✓' : 'Open'}
+          </span>
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 antialiased selection:bg-[#d4af37]/30 selection:text-white">
       
@@ -2507,7 +2553,7 @@ export default function App() {
 
       {/* HEADER BAR */}
       <header className="border-b border-[#d4af37]/30 bg-[#15152a]/90 backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
-        <div className="relative max-w-7xl mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+        <div className="relative max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
           
           {/* Logo */}
           <div className="flex items-center gap-2 min-w-0">
@@ -2523,6 +2569,29 @@ export default function App() {
               HABITQUEST
             </h1>
           </div>
+
+          {/* Primary navigation on PC — in the bar, so it stays in view. */}
+          <nav aria-label="Primary" className="hidden lg:flex items-center gap-0.5 rounded-full border border-white/10 bg-[#0d0d1f] p-1 lg:mr-auto lg:ml-6 xl:ml-10">
+            {([
+              { key: 'character', label: 'Character' },
+              { key: 'quests', label: 'Quests' },
+              { key: 'growth', label: 'Growth' },
+            ] as const).map((t) => (
+              <button
+                key={t.key}
+                data-tour={`tab-${t.key}`}
+                onClick={() => { if (mainTab !== t.key) { setMainTab(t.key); window.scrollTo({ top: 0 }); } }}
+                aria-current={mainTab === t.key ? 'page' : undefined}
+                className={`rounded-full px-3.5 xl:px-5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                  mainTab === t.key
+                    ? 'bg-[#d4af37] text-[#050510]'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
 
           {/* Controls & Sync */}
           <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
@@ -2768,14 +2837,28 @@ export default function App() {
               </div>
             )}
 
+            {/* Resist on PC — in the bar, always one click away, never over content */}
+            {hasCreatedCharacter && (
+              <button
+                type="button"
+                id="resist-btn"
+                onClick={() => setResist({ shadowId: null })}
+                className="hidden lg:flex items-center gap-1.5 rounded-full border border-orange-300/80 bg-gradient-to-br from-orange-900 to-orange-700 px-3.5 py-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_14px_rgba(251,146,60,0.4)] transition-all hover:shadow-[0_0_20px_rgba(251,146,60,0.65)] hover:brightness-110 cursor-pointer shrink-0"
+                aria-label="Resist an urge"
+              >
+                <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true"><path d="M12 2 L20 6 V12 Q20 18 12 22 Q4 18 4 12 V6Z" fill="#1a0d05" stroke="#fb923c" strokeWidth="1.6" /><path d="M12 7 Q15 11 14 14 Q13 16 12 16 Q10 16 10 14 Q9.5 11 12 7Z" fill="#fb923c" /></svg>
+                Resist
+              </button>
+            )}
+
             {/* Current Date Display */}
             <div
               className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0"
               title={formatDateLabel(currentMockDate)}
             >
               <Calendar className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
-              <span className="hidden sm:inline">{formatDateLabel(currentMockDate)}</span>
-              <span className="sm:hidden whitespace-nowrap">{formatShortDate(currentMockDate)}</span>
+              <span className="hidden sm:inline lg:hidden xl:inline">{formatDateLabel(currentMockDate)}</span>
+              <span className="sm:hidden lg:inline xl:hidden whitespace-nowrap">{formatShortDate(currentMockDate)}</span>
             </div>
 
             {/* ⋯ More — phones only: install, reminders, theme, diagnostics */}
@@ -2823,39 +2906,18 @@ export default function App() {
       </header>
 
       {/* CORE LAYOUT */}
-      <main className="max-w-7xl mx-auto px-3 sm:px-4 mt-4 sm:mt-6">
-        {/* Primary navigation — keeps each screen focused instead of stacking
-            everything into one long scroll. */}
-        <div className="mb-6 hidden lg:flex justify-center">
-          <div className="flex items-center gap-1 rounded-full border border-white/10 bg-[#15152a] p-1">
-            {([
-              { key: 'character', label: 'Character' },
-              { key: 'quests', label: 'Quests' },
-              { key: 'growth', label: 'Growth' },
-            ] as const).map((t) => (
-              <button
-                key={t.key}
-                data-tour={`tab-${t.key}`}
-                onClick={() => setMainTab(t.key)}
-                className={`rounded-full px-4 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider transition-all sm:px-6 sm:text-[11px] ${
-                  mainTab === t.key
-                    ? 'bg-[#d4af37] text-[#050510]'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
+      <main className="max-w-7xl 2xl:max-w-[1500px] mx-auto px-3 sm:px-4 mt-4 sm:mt-6 lg:mt-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           
           {/* =========================================================
               LEFT COLUMN (CHARACTER, LEDGER, ACHIEVEMENTS)
               order-2 on phones so it drops below the quest board.
               ========================================================= */}
-          <div className={`contents lg:block lg:order-1 lg:space-y-6 ${mainTab === 'growth' ? 'lg:col-span-12' : 'lg:col-span-4'}`}>
+          <div
+            ref={sideRef}
+            style={isDesktop && mainTab !== 'growth' ? { top: sideTop } : undefined}
+            className={`contents lg:order-1 ${mainTab === 'growth' ? 'lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start lg:col-span-12' : 'lg:block lg:space-y-6 lg:col-span-4 lg:sticky lg:self-start'}`}
+          >
 
             {/* CHARACTER CARD */}
             <div id="character-panel" className={`order-1 lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative overflow-hidden ${show('character')}`}>
@@ -3036,6 +3098,11 @@ export default function App() {
               )}
             </div>
 
+            {/* PC: the day's tools sit beside the quest list */}
+            {isDesktop && mainTab === 'quests' && (
+              <div data-testid="quest-side-tools" className="[&>*:last-child]:mb-0">{questTools}</div>
+            )}
+
             {/* ACHIEVEMENTS CARD */}
             <div id="achievements-panel" className={`order-5 lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative ${show('character')}`}>
               <div className="flex justify-between items-center mb-4">
@@ -3053,27 +3120,16 @@ export default function App() {
                 />
               </div>
 
-              {/* Achievements dynamic grid list */}
-              <div className="space-y-2.5 lg:space-y-3.5">
-                {ACHIEVEMENTS.map((ach) => {
-                  const isUnlocked = ach.check({
-                    ledger,
-                    quests,
-                    level: levelProgress.level,
-                    statRanks,
-                    getQuestStreak,
-                    frictionItems,
-                    debuffs,
-                    triggerEvents,
-                    traitGoals,
-                    resistStreak,
-                  });
+              {/* Phones: a list (locked ones folded away) */}
+              {!isDesktop && (
+              <div className="space-y-2.5">
+                {achievementStates.map(({ ach, isUnlocked }) => {
 
                   return (
                     <div
                       key={ach.id}
                       className={`relative items-center gap-3 p-2 rounded border group ${
-                        isUnlocked ? 'flex bg-[#1a1a2e]/60 border-white/5' : `${showLockedAch ? 'flex' : 'hidden lg:flex'} bg-[#0c0c1b]/40 border-white/[0.03]`
+                        isUnlocked ? 'flex bg-[#1a1a2e]/60 border-white/5' : `${showLockedAch ? 'flex' : 'hidden'} bg-[#0c0c1b]/40 border-white/[0.03]`
                       }`}
                     >
                       {/* Roman Numeral / Custom Icon Circle */}
@@ -3109,11 +3165,54 @@ export default function App() {
                   );
                 })}
               </div>
-              {unlockedAchievementsCount < ACHIEVEMENTS.length && (
+              )}
+
+              {/* PC: a badge grid; point at (or click) a badge for its name and goal */}
+              {isDesktop && (() => {
+                const focus = achievementStates.find((a) => a.ach.id === achFocus);
+                return (
+                  <div data-testid="achievement-badges">
+                    <div className="grid grid-cols-5 gap-2.5" onMouseLeave={() => setAchFocus(null)}>
+                      {achievementStates.map(({ ach, isUnlocked }) => (
+                        <button
+                          key={ach.id}
+                          type="button"
+                          onMouseEnter={() => setAchFocus(ach.id)}
+                          onFocus={() => setAchFocus(ach.id)}
+                          onClick={() => setAchFocus(ach.id)}
+                          aria-label={`${ach.title}${isUnlocked ? '' : ' (locked)'}: ${ach.description}`}
+                          title={`${ach.title} — ${ach.description}`}
+                          className={`aspect-square w-full max-w-14 justify-self-center rounded-full border flex items-center justify-center font-mono text-[10px] font-bold transition-all cursor-pointer ${
+                            isUnlocked
+                              ? 'border-[#d4af37]/55 bg-[radial-gradient(circle,rgba(212,175,55,0.18),rgba(212,175,55,0.04)_70%)] text-[#d4af37] shadow-[0_0_10px_rgba(212,175,55,0.12)] hover:shadow-[0_0_14px_rgba(212,175,55,0.35)]'
+                              : 'border-white/[0.07] bg-[#0c0c1b]/50 text-slate-600 hover:border-white/20 hover:text-slate-400'
+                          } ${achFocus === ach.id ? 'ring-2 ring-[#d4af37]/60 ring-offset-2 ring-offset-[#15152a]' : ''}`}
+                        >
+                          {isUnlocked ? ach.numIcon || 'I' : <Lock className="w-3.5 h-3.5" aria-hidden />}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-4 min-h-[3.25rem] rounded-lg border border-white/5 bg-[#1a1a2e]/60 px-3 py-2.5" aria-live="polite">
+                      {focus ? (
+                        <>
+                          <p className={`font-sans text-xs font-semibold ${focus.isUnlocked ? 'text-slate-100' : 'text-slate-400'}`}>
+                            {focus.ach.title}
+                            <span className={`ml-2 font-mono text-[9px] uppercase tracking-wider ${focus.isUnlocked ? 'text-[#d4af37]' : 'text-slate-500'}`}>{focus.isUnlocked ? 'Earned' : 'Locked'}</span>
+                          </p>
+                          <p className="font-sans text-[11px] leading-snug text-slate-400 mt-0.5">{focus.ach.description}</p>
+                        </>
+                      ) : (
+                        <p className="font-sans text-[11px] leading-snug text-slate-500 pt-1.5">Point at a badge to see its name and goal.</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+              {!isDesktop && unlockedAchievementsCount < ACHIEVEMENTS.length && (
                 <button
                   type="button"
                   onClick={() => setShowLockedAch((v) => !v)}
-                  className="lg:hidden mt-3 w-full border border-white/5 hover:border-[#d4af37]/30 rounded-lg py-2.5 font-mono text-[9px] uppercase tracking-wider text-slate-400 hover:text-[#d4af37] transition-colors cursor-pointer"
+                  className="mt-3 w-full border border-white/5 hover:border-[#d4af37]/30 rounded-lg py-2.5 font-mono text-[9px] uppercase tracking-wider text-slate-400 hover:text-[#d4af37] transition-colors cursor-pointer"
                 >
                   {showLockedAch ? 'Hide locked' : `Show ${ACHIEVEMENTS.length - unlockedAchievementsCount} locked`}
                 </button>
@@ -3121,8 +3220,11 @@ export default function App() {
             </div>
 
             {/* DEBUFFS PANEL — addiction interruption */}
-            <div className={`order-6 lg:order-none ${show('growth')}`}>
-              <ShadowLairs debuffs={debuffs} triggers={triggerEvents} today={currentMockDate} onFight={(id) => setResist({ shadowId: id })} onPlan={handlePlan} onScene={(id, scene) => handleUpdateDebuff(id, { scene })} />
+            <div className={`order-6 lg:order-none ${mainTab === 'growth' ? 'lg:contents' : ''} ${show('growth')}`}>
+              {/* PC: shadows across the top, Debuffs and Traits side by side below */}
+              <div className="lg:col-span-2 lg:[&>section]:mb-0">
+                <ShadowLairs debuffs={debuffs} triggers={triggerEvents} today={currentMockDate} onFight={(id) => setResist({ shadowId: id })} onPlan={handlePlan} onScene={(id, scene) => handleUpdateDebuff(id, { scene })} />
+              </div>
               <DebuffPanel
                 debuffs={debuffs}
                 triggerEvents={triggerEvents}
@@ -3233,36 +3335,8 @@ export default function App() {
                 </div>
               </div>
 
-              {hasCreatedCharacter && journey.show && (
-                <JourneyCard journey={journey} legend={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} />
-              )}
-              {hasCreatedCharacter && <PactsCard quests={quests} ledger={ledger} today={currentMockDate} onSetPact={setQuestPact} onPay={payPact} />}
-
-              {/* DAY / NIGHT RITUALS — shown above both views so the active
-                  ritual is front-and-center: Dawn before 9 AM, Campfire after 8 PM. */}
-              {(() => {
-                const dawn = (
-                  <DawnRitual key="dawn" quests={dawnQuests} ledger={ledger} currentDate={currentMockDate} phase={dayPhase} userClass={userClass} isLoggedToday={isLoggedToday} onToggle={handleToggleCheckCircle} onAddStep={(t, st) => handleAddRitualStep('dawn', t, st)} onDeleteStep={handleDeleteQuest} />
-                );
-                const camp = (
-                  <Campfire key="campfire" quests={campfireQuests} currentDate={currentMockDate} phase={dayPhase} userClass={userClass} isLoggedToday={isLoggedToday} onToggle={handleToggleCheckCircle} todaysReflection={todaysReflection} onReflect={handleReflect} onAddStep={(t, st) => handleAddRitualStep('campfire', t, st)} onDeleteStep={handleDeleteQuest} />
-                );
-                return dayPhase === 'campfire' ? [camp, dawn] : [dawn, camp];
-              })()}
-
-              {/* TODAY'S BOUNTY */}
-              {bountyQuest && (
-                <div data-testid="bounty-banner" className="mb-6 flex items-center gap-3 rounded-xl border border-[#d4af37]/30 bg-gradient-to-r from-[#d4af37]/10 to-transparent px-3 py-2.5">
-                  <Target className={`h-5 w-5 shrink-0 text-[#d4af37] ${bountyDone ? '' : 'animate-pulse'}`} />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-[#d4af37]">Today's bounty · +50% XP</p>
-                    <p className="truncate text-xs text-slate-200">{bountyQuest.title}</p>
-                  </div>
-                  <span className={`shrink-0 font-mono text-[9px] font-bold uppercase tracking-wider ${bountyDone ? 'text-emerald-300' : 'text-slate-500'}`}>
-                    {bountyDone ? 'Claimed ✓' : 'Open'}
-                  </span>
-                </div>
-              )}
+              {/* The day's tools — here on phones, in the side column on PC. */}
+              {!isDesktop && questTools}
 
               {questViewMode === 'tree' ? (
                 <TaskSkillTree
@@ -3761,20 +3835,38 @@ export default function App() {
             <div className={`order-8 lg:order-none ${show('character')}`}>
               <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} aura={heroAura} />
               <ArmoryCard state={armory} progress={armoryProgress} ledger={ledger} today={currentMockDate} userClass={userClass} heroLook={heroLook} tiers={legendTiers} fire={heroFire} onEquip={equip} />
-              <RenownCard renown={armoryProgress.renown} parts={renownParts} duelWins={duels.wins} live={live} vow={armory.vows?.[getMonday(currentMockDate)]} canVow={vowOpen(currentMockDate)} onVow={setVow} />
-              <BuddyCard
-                signedIn={!!syncEmail}
-                today={currentMockDate}
-                name={userName}
-                hero={{ cls: userClass, look: resolveLook(userClass, heroLook).id, tiers: legendTiers, fire: heroFire, gear: heroGear, aura: heroAura }}
-                showedUp={ledger.some((e) => e.date === currentMockDate)}
-                streak={appWideStreak}
-                onOpenSync={() => { setIsSyncOpen(true); setIsMoreOpen(false); window.scrollTo({ top: 0 }); }}
-                onToast={showToast}
-              />
-              <IdentityCard quests={quests} ledger={ledger} />
-              <WeeklyRecap ledger={ledger} todayStr={currentMockDate} shieldsEarnedOn={shields.earnedOn} />
-              <Chronicle ledger={ledger} todayStr={currentMockDate} shieldedDates={shields.shieldedDates} shieldBank={shields.bank} />
+              {/* Wide screens: the smaller cards sit side by side in pairs */}
+              <div className="xl:grid xl:grid-cols-2 xl:gap-x-6 xl:items-stretch xl:[&>*]:h-[calc(100%-1.5rem)]">
+              {(() => {
+                const renownCard = (
+                  <RenownCard key="renown" renown={armoryProgress.renown} parts={renownParts} duelWins={duels.wins} live={live} vow={armory.vows?.[getMonday(currentMockDate)]} canVow={vowOpen(currentMockDate)} onVow={setVow} />
+                );
+                const recapCard = (
+                  <WeeklyRecap key="recap" ledger={ledger} todayStr={currentMockDate} shieldsEarnedOn={shields.earnedOn} />
+                );
+                const buddyCard = (
+                  <BuddyCard
+                    key="buddy"
+                    signedIn={!!syncEmail}
+                    today={currentMockDate}
+                    name={userName}
+                    hero={{ cls: userClass, look: resolveLook(userClass, heroLook).id, tiers: legendTiers, fire: heroFire, gear: heroGear, aura: heroAura }}
+                    showedUp={ledger.some((e) => e.date === currentMockDate)}
+                    streak={appWideStreak}
+                    onOpenSync={() => { setIsSyncOpen(true); setIsMoreOpen(false); window.scrollTo({ top: 0 }); }}
+                    onToast={showToast}
+                  />
+                );
+                const identityCard = (
+                  <IdentityCard key="identity" quests={quests} ledger={ledger} />
+                );
+                // Phones keep their order; PC pairs cards of a similar height.
+                return isDesktop
+                  ? [renownCard, recapCard, buddyCard, identityCard]
+                  : [renownCard, buddyCard, identityCard, recapCard];
+              })()}
+              </div>
+              <Chronicle ledger={ledger} todayStr={currentMockDate} shieldedDates={shields.shieldedDates} shieldBank={shields.bank} weeks={isWide ? 34 : isDesktop ? 26 : 15} fill={isDesktop} />
             </div>
 
           </div>
@@ -3822,7 +3914,7 @@ export default function App() {
           type="button"
           id="resist-fab"
           onClick={() => setResist({ shadowId: null })}
-          className="fixed right-4 z-40 flex items-center gap-2 rounded-full border border-orange-300 bg-gradient-to-br from-orange-900 to-orange-700 px-4 py-3 font-sans text-xs font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_22px_rgba(251,146,60,0.5)] transition-transform hover:scale-105 cursor-pointer bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] lg:bottom-6 lg:right-6"
+          className="fixed right-4 z-40 flex items-center gap-2 rounded-full border border-orange-300 bg-gradient-to-br from-orange-900 to-orange-700 px-4 py-3 font-sans text-xs font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_22px_rgba(251,146,60,0.5)] transition-transform hover:scale-105 cursor-pointer bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] lg:hidden"
           aria-label="Resist an urge"
         >
           <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M12 2 L20 6 V12 Q20 18 12 22 Q4 18 4 12 V6Z" fill="#1a0d05" stroke="#fb923c" strokeWidth="1.6" /><path d="M12 7 Q15 11 14 14 Q13 16 12 16 Q10 16 10 14 Q9.5 11 12 7Z" fill="#fb923c" /></svg>
@@ -4025,7 +4117,7 @@ export default function App() {
       )}
 
       {/* PHONE TAB BAR — native-style primary navigation, thumb-reachable and
-          always visible. The desktop keeps the pill at the top of the page. */}
+          always visible. On PC the tabs sit in the header bar. */}
       <nav
         aria-label="Primary"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#d4af37]/20 bg-[#0d0d1f]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"

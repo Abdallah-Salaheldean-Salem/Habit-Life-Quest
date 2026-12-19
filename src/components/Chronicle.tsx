@@ -16,6 +16,10 @@ interface ChronicleProps {
   shieldedDates?: Set<string>;
   /** Shields banked and ready. */
   shieldBank?: number;
+  /** How many weeks to draw (PC shows more). */
+  weeks?: number;
+  /** Stretch the squares to fill the card's width (PC). */
+  fill?: boolean;
 }
 
 const WEEKS = 15;
@@ -38,7 +42,7 @@ const LEVEL_STYLE: Record<number, string> = {
   4: 'bg-[#d4af37] border-[#f3e5ab]',
 };
 
-export default function Chronicle({ ledger, todayStr, shieldedDates = new Set(), shieldBank = 0 }: ChronicleProps) {
+export default function Chronicle({ ledger, todayStr, shieldedDates = new Set(), shieldBank = 0, weeks: weekCount = WEEKS, fill = false }: ChronicleProps) {
   // The day being replayed (tap a square), or null.
   const [selected, setSelected] = useState<string | null>(null);
   // Sum XP per day.
@@ -47,11 +51,11 @@ export default function Chronicle({ ledger, todayStr, shieldedDates = new Set(),
     dailyXp.set(entry.date, (dailyXp.get(entry.date) || 0) + entry.xp);
   }
 
-  // Grid runs from the Monday (WEEKS-1) weeks ago through today.
-  const startMonday = getDaysAgoStr(getMonday(todayStr), (WEEKS - 1) * 7);
+  // Grid runs from the Monday (weekCount-1) weeks ago through today.
+  const startMonday = getDaysAgoStr(getMonday(todayStr), (weekCount - 1) * 7);
 
   const weeks: { date: string; xp: number; future: boolean }[][] = [];
-  for (let w = 0; w < WEEKS; w++) {
+  for (let w = 0; w < weekCount; w++) {
     const col: { date: string; xp: number; future: boolean }[] = [];
     for (let d = 0; d < 7; d++) {
       const date = getDaysAgoStr(startMonday, -(w * 7 + d));
@@ -112,6 +116,36 @@ export default function Chronicle({ ledger, todayStr, shieldedDates = new Set(),
       </div>
 
       {/* Contribution heatmap */}
+      {fill ? (
+        <div
+          data-testid="chronicle-fill"
+          className="grid grid-flow-col grid-rows-7 gap-[3px] pb-2"
+          style={{ gridTemplateColumns: `auto repeat(${weekCount}, minmax(0, 1fr))` }}
+        >
+          {DAY_LABELS.map((label, i) => (
+            <div key={`l${i}`} className="flex items-center">
+              <span className="font-mono text-[8px] text-slate-500 uppercase pr-1.5">{label}</span>
+            </div>
+          ))}
+          {weeks.flat().map((cell) =>
+            cell.future ? (
+              <div key={cell.date} className="aspect-square" aria-hidden />
+            ) : (
+              <button
+                key={cell.date}
+                type="button"
+                onClick={() => setSelected(selected === cell.date ? null : cell.date)}
+                aria-pressed={selected === cell.date}
+                aria-label={`${fmtDay(cell.date)}: ${cell.xp} XP${shieldedDates.has(cell.date) ? ', covered by a shield' : ''}`}
+                title={`${cell.date} · ${cell.xp} XP${shieldedDates.has(cell.date) ? ' · shield' : ''}`}
+                className={`aspect-square w-full rounded-[3px] border cursor-pointer transition-transform hover:scale-125 ${
+                  shieldedDates.has(cell.date) ? 'bg-sky-500/15 border-sky-400/70' : LEVEL_STYLE[intensity(cell.xp)]
+                } ${selected === cell.date ? 'ring-2 ring-[#f3e5ab] ring-offset-1 ring-offset-[#15152a]' : ''}`}
+              />
+            ),
+          )}
+        </div>
+      ) : (
       <div className="overflow-x-auto pb-2 hide-scrollbar">
         <div className="flex gap-[3px] min-w-max">
           {/* Day-of-week labels */}
@@ -146,6 +180,7 @@ export default function Chronicle({ ledger, todayStr, shieldedDates = new Set(),
           ))}
         </div>
       </div>
+      )}
 
       {/* Day replay — what happened on the tapped day */}
       {replay ? (
