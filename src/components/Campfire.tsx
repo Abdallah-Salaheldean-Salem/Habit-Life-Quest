@@ -63,14 +63,14 @@ export default function Campfire({
         onClick={() => setExpanded(true)}
         className="mb-5 flex w-full items-center gap-2 rounded-lg border border-orange-500/20 bg-orange-500/5 px-3.5 py-2 text-left transition-all hover:border-orange-400/40"
       >
-        <Flame className="h-3.5 w-3.5 text-orange-400" />
-        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-orange-300">
+        <Flame className="h-3.5 w-3.5 shrink-0 text-orange-400" />
+        <span className="shrink-0 whitespace-nowrap font-mono text-[10px] font-bold uppercase tracking-wider text-orange-300">
           The Campfire
         </span>
-        <span className="hidden font-mono text-[9px] uppercase tracking-wider text-orange-400/50 sm:inline">
+        <span className="hidden min-w-0 truncate font-mono text-[9px] uppercase tracking-wider text-orange-400/50 sm:inline">
           · set up your evening wind-down
         </span>
-        <Plus className="ml-auto h-3.5 w-3.5 text-orange-400/70" />
+        <Plus className="ml-auto h-3.5 w-3.5 shrink-0 text-orange-400/70" />
       </button>
     );
   }

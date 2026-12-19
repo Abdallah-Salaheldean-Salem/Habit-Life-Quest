@@ -83,7 +83,7 @@ export function tourSteps(name: string, cls: UserClass): TourStep[] {
     { id: 'traits', section: G, tab: 'growth', target: '#traits-panel', title: 'Traits',
       body: 'Pick a facet of who you want to be, tie it to habits you already do, and check in once a week.' },
 
-    { id: 'resist', section: A, tab: 'growth', target: '#resist-fab', title: 'When an urge hits, Resist',
+    { id: 'resist', section: A, tab: 'growth', target: '#resist-fab, #resist-btn', title: 'When an urge hits, Resist',
       body: 'On every tab. Tap Resist and breathe for 90 seconds. Urges rise and fall like a wave. Ride it out and the shadow weakens.' },
     { id: 'reminders', section: A, target: '[data-tour="reminders"]', title: 'Reminders and settings',
       body: 'Turn on reminders, even when the app is closed. Sound, Calm mode, theme and this tour live here too.' },

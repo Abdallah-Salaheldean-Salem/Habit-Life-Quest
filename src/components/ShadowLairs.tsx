@@ -61,11 +61,11 @@ export default function ShadowLairs({
       </div>
 
       {debuffs.length === 0 ? (
-        <p className="mt-3 font-serif text-sm italic text-slate-400">
+        <p className="mt-3 max-w-3xl font-serif text-sm italic text-slate-400">
           Something you want less of — scrolling, sugar, putting things off? Name it, find what it gives you, and pick a swap. Then fight it with Resist whenever it strikes.
         </p>
       ) : (
-        <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+        <ul className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {debuffs.map((d) => {
             const r = shadowRecord(d, triggers, today);
             return (
