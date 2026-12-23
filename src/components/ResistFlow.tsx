@@ -65,6 +65,8 @@ export default function ResistFlow({
   const [shadowId, setShadowId] = useState<string | null>(initialShadowId ?? shadows[0]?.id ?? null);
   const [newName, setNewName] = useState('');
   const [newScene, setNewScene] = useState(SHADOW_SCENES[0].id);
+  // PC: the big picture previews the form being pointed at in the picker.
+  const [pointedScene, setPointedScene] = useState<string | null>(null);
   const [adding, setAdding] = useState(shadows.length === 0);
   const [before, setBefore] = useState<Level>(4);
   const [after, setAfter] = useState<Level>(2);
@@ -75,7 +77,7 @@ export default function ResistFlow({
   const shadow = shadows.find((s) => s.id === shadowId) ?? null;
   const record = shadow ? shadowRecord(shadow, triggers, today) : null;
   // Every shadow wears a horror form; a new one wears the form picked from the strip.
-  const scene = adding || !shadow ? newScene : sceneFor(shadow).id;
+  const scene = adding || !shadow ? (adding && pointedScene) || newScene : sceneFor(shadow).id;
   const foe = (strength: number, cls: string, opts: { animate?: boolean; beaten?: boolean; title?: string } = {}) => (
     <SceneView id={scene} strength={strength} animate={opts.animate ?? true} beaten={opts.beaten} title={opts.title} className={`${cls} aspect-[3/4] rounded-xl`} />
   );
@@ -184,7 +186,7 @@ export default function ResistFlow({
                 aria-label="Name of the shadow"
                 className="mx-auto mt-3 w-full max-w-xs rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-center text-sm outline-none focus:border-fuchsia-500/60" />
             )}
-            {adding && <FormStrip value={newScene} onChange={setNewScene} className="mx-auto mt-3 w-full max-w-md" />}
+            {adding && <FormStrip value={newScene} onChange={setNewScene} compact onPoint={setPointedScene} className="mx-auto mt-3 w-full max-w-md lg:max-w-none" />}
           </>,
           foe(record?.strength ?? 1, 'mx-auto mt-3 w-40 sm:w-48' + BIG),
           <>

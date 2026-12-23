@@ -17,7 +17,7 @@ describe('intro tour', () => {
     for (const t of ['tab-character', 'tab-quests', 'tab-growth']) expect(ids).toContain(t);
     expect(ids.indexOf('tab-character')).toBeLessThan(ids.indexOf('tab-quests'));
     expect(ids.indexOf('tab-quests')).toBeLessThan(ids.indexOf('tab-growth'));
-    for (const t of ['#character-panel', '#legend-card', '#armory', '#renown-card', '#chronicle-panel', '#journey-card', '[data-tour="quest-views"]', '[data-tour="dawn"]', '[data-tour="campfire"]', '#shadow-lairs', '#debuffs-panel', '#traits-panel', '#resist-fab', '[data-tour="sync"]', '[data-tour="reminders"]'])
+    for (const t of ['#character-panel', '#legend-card', '#armory', '#renown-card', '#chronicle-panel', '#journey-card', '[data-tour="quest-views"]', '[data-tour="dawn"]', '[data-tour="campfire"]', '#shadow-lairs', '#debuffs-panel', '#traits-panel', '#resist-fab, #resist-btn', '[data-tour="sync"]', '[data-tour="reminders"]'])
       expect(steps.map((s) => s.target)).toContain(t);
     expect(steps.every((s) => s.section)).toBe(true);
     expect(steps.at(-1)!.id).toBe('go');
