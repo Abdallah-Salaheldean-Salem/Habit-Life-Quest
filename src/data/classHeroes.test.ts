@@ -52,7 +52,7 @@ describe('class heroes', () => {
 describe('hero look persistence', () => {
   const fields = (over: Partial<SaveFields> = {}): SaveFields => ({
     userName: 'Layla', userClass: 'warrior', heroLook: 'ronin', quests: [], ledger: [], frictionItems: [], debuffs: [],
-    triggerEvents: [], traitGoals: [], customPaths: [], deletedIds: [], liveClock: true, debuffLocalOnly: false,
+    triggerEvents: [], traitGoals: [], customPaths: [], focusSessions: [], deletedIds: [], liveClock: true, debuffLocalOnly: false,
     currentMockDate: '2026-11-15', hasCreatedCharacter: true, ...over,
   });
 

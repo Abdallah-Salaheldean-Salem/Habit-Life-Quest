@@ -85,7 +85,7 @@ describe('the reminder uses the nudge', () => {
   });
 
   it('only the cloud save carries the nudge', () => {
-    const fields = { userName: 'a', userClass: 'monk', quests: [], ledger: [], frictionItems: [], debuffs: [], triggerEvents: [], traitGoals: [], customPaths: [], deletedIds: [], liveClock: true, debuffLocalOnly: false, currentMockDate: TODAY, hasCreatedCharacter: true };
+    const fields = { userName: 'a', userClass: 'monk', quests: [], ledger: [], frictionItems: [], debuffs: [], triggerEvents: [], traitGoals: [], customPaths: [], focusSessions: [], deletedIds: [], liveClock: true, debuffLocalOnly: false, currentMockDate: TODAY, hasCreatedCharacter: true };
     expect(buildCloudSave({ ...fields, nudge: { line: 'x', near: 1 } }).nudge).toEqual({ line: 'x', near: 1 });
     expect('nudge' in buildCloudSave(fields)).toBe(false);
   });

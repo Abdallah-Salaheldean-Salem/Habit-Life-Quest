@@ -100,6 +100,12 @@ export interface Quest {
    */
   intention?: QuestIntention;
   /**
+   * Focus timer (see utils/focus): the block length in minutes this quest
+   * remembers. 0 hides the Focus button; undefined = the default for its stat,
+   * and the first press asks for a length.
+   */
+  focusMinutes?: number;
+  /**
    * Day/night ritual this quest belongs to. A quest with no phase is an
    * ordinary daytime quest. 'dawn' quests form the morning "Dawn Ritual"
    * (completing all of them grants a daily XP buff); 'campfire' quests form
@@ -177,6 +183,19 @@ export interface QuestIntention {
 
 /** The shape used when drafting a new quest (before it is persisted). */
 export type QuestDraft = Omit<Quest, 'id' | 'createdAt' | 'active'>;
+
+/** A focus block that ended or was stopped (see utils/focus). No XP of its own. */
+export interface FocusSession {
+  id: string;
+  /** Local day it ended on, YYYY-MM-DD. */
+  date: string;
+  /** Whole minutes actually focused. */
+  minutes: number;
+  /** The block length that was chosen. */
+  planned: number;
+  /** The quest it was for, if any. */
+  questId?: string;
+}
 
 export interface LedgerEntry {
   id: string;

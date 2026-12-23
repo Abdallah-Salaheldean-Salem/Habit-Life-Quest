@@ -7,7 +7,7 @@ import { SCHEMA_VERSION } from './migrate';
 import type { Nudge } from '../../supabase/functions/hq-push/messages';
 import { ArmoryState, cleanArmory } from './armory';
 import { SaveStateData } from './syncService';
-import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath } from '../types';
+import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, FocusSession } from '../types';
 
 /**
  * Every field the app persists, before it's shaped for a particular target.
@@ -29,6 +29,8 @@ export interface SaveFields {
   triggerEvents: TriggerEvent[];
   traitGoals: TraitGoal[];
   customPaths: CustomPath[];
+  /** Focus timer blocks (see utils/focus). */
+  focusSessions: FocusSession[];
   deletedIds: string[];
   liveClock: boolean;
   debuffLocalOnly: boolean;
@@ -58,6 +60,7 @@ export function buildLocalSave(s: SaveFields) {
     triggerEvents: s.triggerEvents,
     traitGoals: s.traitGoals,
     customPaths: s.customPaths,
+    focusSessions: s.focusSessions,
     deletedIds: s.deletedIds,
     liveClock: s.liveClock,
     debuffLocalOnly: s.debuffLocalOnly,
@@ -85,6 +88,7 @@ export function buildCloudSave(s: SaveFields): SaveStateData {
     triggerEvents: s.debuffLocalOnly ? [] : s.triggerEvents,
     traitGoals: s.traitGoals,
     customPaths: s.customPaths,
+    focusSessions: s.focusSessions,
     deletedIds: s.deletedIds,
     liveClock: s.liveClock,
     currentMockDate: s.currentMockDate,

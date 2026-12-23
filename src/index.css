@@ -111,6 +111,11 @@ html.campfire body {
   .animate-flare svg { animation: none; }
 }
 
+/* ---- Focus timer candle flame ---- */
+@keyframes hq-flame { 0%, 100% { transform: scale(1, 1) rotate(-1.5deg); } 50% { transform: scale(.94, 1.06) rotate(1.5deg); } }
+.focus-flame { animation: hq-flame 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .focus-flame { animation: none; } }
+
 /* ---- Class heroes: slow breathing + pulsing light rays ---- */
 @keyframes hq-breathe {
   0%, 100% { transform: translateY(0) scale(1); }
