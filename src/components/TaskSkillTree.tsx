@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Swords, Lock, Check, Sunrise } from 'lucide-react';
 import { StatType, STATS, QuestDraft } from '../types';
 
@@ -349,6 +349,21 @@ function SpatialTree({
   activeTitles: Set<string>;
 }) {
   const W = 820;
+  // PC: shrink the canvas a little to fit a narrower column (never below 76%,
+  // past that it scrolls sideways as on phones). Phones always draw at 100%.
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el || typeof window.matchMedia !== 'function' || typeof ResizeObserver === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const fit = () => setZoom(mq.matches ? Math.max(0.76, Math.min(1, el.clientWidth / W)) : 1);
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    mq.addEventListener('change', fit);
+    fit();
+    return () => { ro.disconnect(); mq.removeEventListener('change', fit); };
+  }, []);
   const CARD_W = 200;
   const CARD_H = 76;
   const SLOT = CARD_H + 24;
@@ -400,8 +415,8 @@ function SpatialTree({
   const sleepMastered = masteredTitles.has(SLEEP_TITLE);
 
   return (
-    <div className="overflow-x-auto hide-scrollbar pb-2">
-      <div className="relative mx-auto" style={{ width: W, height: canvasH }}>
+    <div ref={wrapRef} className="overflow-x-auto hide-scrollbar pb-2">
+      <div className="relative mx-auto" style={{ width: W, height: canvasH, ...(zoom < 1 ? { zoom } : {}) }}>
         {/* Connecting lines */}
         <svg className="absolute inset-0" width={W} height={canvasH} style={{ pointerEvents: 'none' }}>
           {BRANCH_ORDER.map((s) => (

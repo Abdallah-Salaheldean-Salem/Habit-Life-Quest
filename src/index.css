@@ -1,4 +1,9 @@
 @import "tailwindcss";
+/* PC-only typefaces (see the .pc-ui layer at the end). A font downloads only
+   when something on the page uses it, so phones never fetch these. */
+@import "@fontsource-variable/inter/wght.css";
+@import "@fontsource-variable/fraunces/wght.css";
+@import "@fontsource-variable/fraunces/wght-italic.css";
 
 /* Keep the page background dark and prevent any accidental horizontal
    overflow from revealing a white gap on mobile. `overflow-x: clip` stops
@@ -157,4 +162,62 @@ html.campfire body {
 @media (prefers-reduced-motion: reduce) {
   .hq-reveal { animation: none; }
   .hq-shine::after { animation: none; display: none; }
+}
+
+/* =========================================================================
+   PC LAYER — a calmer, more legible skin for screens 1024px and wider.
+   Phones keep the original look: everything here sits behind the media
+   query and the .pc-ui class on the app shell. Plain (unlayered) rules win
+   over Tailwind's utility layer, so these override utilities by design.
+   ========================================================================= */
+@media (min-width: 1024px) {
+  html, body { background-color: #0a0a13; }
+  .pc-ui {
+    --pc-surface: #12121e;
+    --pc-raised: #171726;
+    --pc-line: rgba(255, 255, 255, 0.07);
+    --pc-line2: rgba(255, 255, 255, 0.11);
+    background-color: #0a0a13;
+    font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  /* One UI typeface: the typewriter labels become Inter with even-width figures. */
+  .pc-ui .font-sans,
+  .pc-ui .font-mono { font-family: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+  .pc-ui .font-mono { font-variant-numeric: tabular-nums; }
+  .pc-ui .font-serif { font-family: 'Fraunces Variable', Georgia, serif; }
+
+  /* Tiny text grows to a readable floor. */
+  .pc-ui .text-\[7px\] { font-size: 10px; }
+  .pc-ui .text-\[8px\] { font-size: 11px; }
+  .pc-ui .text-\[9px\] { font-size: 11.5px; }
+  .pc-ui .text-\[10px\] { font-size: 12px; }
+  .pc-ui .text-\[11px\] { font-size: 12.5px; }
+  .pc-ui .text-xs { font-size: 13px; }
+
+  /* Small caps labels: tighter spacing so they read as labels, not code. */
+  .pc-ui .uppercase.tracking-widest,
+  .pc-ui .uppercase.tracking-wider,
+  .pc-ui .uppercase.tracking-wide,
+  .pc-ui .uppercase[class*='tracking-['] { letter-spacing: 0.045em; }
+  .pc-ui .font-mono.uppercase { font-weight: 600; }
+
+  /* Dim greys lift for contrast. */
+  .pc-ui .text-slate-700 { color: #6f6d7d; }
+  .pc-ui .text-slate-600 { color: #7d7b8b; }
+  .pc-ui .text-slate-500 { color: #9391a0; }
+  .pc-ui .text-slate-400 { color: #a9a7b4; }
+
+  /* One card style: neutral hairline borders, no gold glow, a quieter surface. */
+  .pc-ui .bg-\[\#15152a\] { background-color: var(--pc-surface); }
+  .pc-ui .bg-\[\#1a1a2e\] { background-color: var(--pc-raised); }
+  .pc-ui .border-\[\#d4af37\]\/20,
+  .pc-ui .border-\[\#d4af37\]\/15,
+  .pc-ui .border-white\/5 { border-color: var(--pc-line); }
+  .pc-ui .border-white\/10 { border-color: var(--pc-line2); }
+  .pc-ui .shadow-\[0_0_15px_rgba\(212\,175\,55\,0\.05\)\] { box-shadow: none; }
+  .pc-ui .rounded-xl { border-radius: 12px; }
+
+  /* Scrollbars that match the dark UI. */
+  .pc-ui * { scrollbar-color: rgba(255, 255, 255, 0.14) transparent; scrollbar-width: thin; }
 }

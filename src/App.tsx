@@ -274,7 +274,7 @@ export default function App() {
   const isDesktop = useIsDesktop();
   const isWide = useMediaQuery('(min-width: 1536px)');
   const sideRef = useRef<HTMLDivElement>(null);
-  const sideTop = useStickyTop(sideRef, 88, isDesktop && mainTab !== 'growth');
+  const sideTop = useStickyTop(sideRef, 28, isDesktop && mainTab !== 'growth');
   // The walk-through after creating a hero. 'pending' survives a reload mid-tour.
   const TOUR_KEY = 'habitquest:tour';
   const [tour, setTour] = useState(() => {
@@ -2011,6 +2011,35 @@ export default function App() {
   };
   const focusToday = focusMinutesOn(focusSessions, currentMockDate);
 
+  const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
+
+  // Switch tabs from the PC sidebar or a shortcut; back to the top of the page.
+  const goTab = (t: 'quests' | 'character' | 'growth') => {
+    if (mainTab !== t) { setMainTab(t); window.scrollTo({ top: 0 }); }
+  };
+  // PC keyboard shortcuts: 1/2/3 tabs, N new quest, R Resist. Ignored while
+  // typing or while any dialog is open.
+  const shortcutRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  shortcutRef.current = (e: KeyboardEvent) => {
+    if (!isDesktop || !hasCreatedCharacter || e.metaKey || e.ctrlKey || e.altKey) return;
+    const el = e.target as HTMLElement | null;
+    if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+    if (document.querySelector('[role="dialog"], [aria-modal="true"]') || resist || focusView || isAddQuestOpen || editingQuest) return;
+    const k = e.key.toLowerCase();
+    if (k === '1') goTab('quests');
+    else if (k === '2') goTab('character');
+    else if (k === '3') goTab('growth');
+    else if (k === 'n') { goTab('quests'); setIsAddQuestOpen(true); }
+    else if (k === 'r') setResist({ shadowId: null });
+    else return;
+    e.preventDefault();
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => shortcutRef.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+
 
   // Mind. One per day: submitting replaces it, empty text clears it. Modelled as
   // a ledger entry so it persists and syncs like any other XP.
@@ -2591,6 +2620,102 @@ export default function App() {
     );
   };
 
+  // ---------------------------------------------------------
+  // PC QUEST ROW — one clean line per quest: check, title, one meta line,
+  // XP. Edit/delete show on hover; the cue, minimum and environment open in
+  // place on click. Phones keep the swipeable card rows.
+  // ---------------------------------------------------------
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const renderDeskRow = (q: Quest, o: { done: boolean; streak?: number; extra?: React.ReactNode; todayIsMin?: boolean }) => {
+    const config = STATS[q.stat];
+    const auto = q.type === 'milestone' ? null : getAutomaticity(q, ledger, currentMockDate);
+    const state = auto == null ? null : getAutomaticityState(auto);
+    const unlock = getUnlockProgress(q, ledger, currentMockDate);
+    const xp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
+    const earned = ledger.filter((e) => e.questId === q.id && (q.type === 'milestone' || e.date === currentMockDate)).reduce((n, e) => n + e.xp, 0);
+    const open = openRow === q.id;
+    const streak = o.streak ?? 0;
+    const unit = q.type === 'weekly' ? (streak === 1 ? 'week' : 'weeks') : streak === 1 ? 'day' : 'days';
+    return (
+      <div key={q.id} data-desk-row={q.id} className={`group rounded-lg transition-colors hover:bg-white/[0.025] ${open ? 'bg-white/[0.02]' : ''}`}>
+        <div className="grid grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-3.5 px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => handleToggleCheckCircle(q)}
+            className="relative grid h-9 w-9 place-items-center cursor-pointer"
+            title={o.done ? 'Undo today’s log' : 'Log a full completion'}
+            aria-label={o.done ? `Undo ${q.title}` : `Complete ${q.title}`}
+            aria-pressed={o.done}
+          >
+            {q.type !== 'milestone' && renderAutomaticityRings(q)}
+            {o.done ? (
+              <CheckCircle2 className={`relative h-5 w-5 ${justDone === q.id ? 'animate-pop' : ''}`} style={{ color: config.color }} />
+            ) : (
+              <Circle className="relative h-5 w-5 transition-transform group-hover:scale-105" style={{ color: config.color }} />
+            )}
+          </button>
+          <button type="button" onClick={() => setOpenRow(open ? null : q.id)} aria-expanded={open} className="min-w-0 text-left cursor-pointer" title={open ? 'Hide details' : 'Show details'}>
+            <span className={`block text-[14px] font-medium leading-snug ${o.done ? 'text-slate-400' : 'text-slate-100'}`}>
+              {q.title}
+              {renderBountyBadge(q)}
+            </span>
+            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5 text-slate-400"><span className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: config.color }} />{config.name}</span>
+              {o.extra}
+              {streak > 0 && <span className={`inline-flex items-center gap-1 font-medium text-[#d4af37] ${justDone === q.id ? 'animate-flare' : ''}`}><Flame className="h-3 w-3" />{streak} {unit}</span>}
+              {state && (
+                <span className={`rounded-md px-1.5 text-[11.5px] font-semibold ${state === 'automatic' ? 'bg-emerald-500/10 text-emerald-300' : state === 'sticking' ? 'bg-amber-500/10 text-amber-300' : 'bg-white/5 text-slate-400'}`} title="How automatic the habit is (0–100)">
+                  {state === 'automatic' ? 'Automatic' : state === 'sticking' ? 'Sticking' : 'Forming'} · {auto}
+                </span>
+              )}
+              {unlock.unlocked ? <span>Mastered</span> : <span className="tabular-nums">{unlock.current}/{unlock.target} {unlock.unit} to unlock</span>}
+              {o.done && o.todayIsMin && <span>Minimum today</span>}
+            </span>
+          </button>
+          <div className="flex items-center gap-1.5">
+            {renderFocusButton(q, o.done)}
+            {!o.done && q.type !== 'milestone' && (
+              <button
+                type="button"
+                onClick={() => handleLogMinimum(q)}
+                className="rounded-lg border border-white/10 px-2.5 py-1 text-[12.5px] font-medium text-slate-400 transition-colors hover:border-white/20 hover:text-slate-100 cursor-pointer"
+                title={q.intention?.minVersion ? `Never zero: ${q.intention.minVersion} (40% XP, keeps the streak)` : 'Log the minimum version: 40% XP, keeps the streak'}
+              >
+                Minimum
+              </button>
+            )}
+            <div className="flex opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+              <button type="button" onClick={() => setEditingQuest(q)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-white/5 hover:text-slate-100 cursor-pointer" title="Edit quest" aria-label={`Edit ${q.title}`}>
+                <Edit2 className="h-4 w-4" />
+              </button>
+              <button type="button" onClick={() => handleDeleteQuest(q.id)} className="grid h-8 w-8 place-items-center rounded-lg text-slate-500 hover:bg-white/5 hover:text-rose-300 cursor-pointer" title="Abandon quest" aria-label={`Abandon ${q.title}`}>
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+            <span className={`w-16 text-right text-[12.5px] tabular-nums ${o.done ? 'font-medium text-[#d4af37]' : 'text-slate-600'}`}>{o.done ? `+${earned} XP` : `${xp} XP`}</span>
+          </div>
+        </div>
+        {open && (
+          <div className="grid grid-cols-3 gap-2.5 pb-3 pl-[64px] pr-3 text-[12.5px] text-slate-400" data-testid="row-details">
+            <div className="rounded-lg border border-white/[0.07] bg-[#0a0a13] px-3 py-2.5">
+              <span className="mb-0.5 block text-[12px] font-semibold text-slate-500">When and where</span>
+              {q.intention?.cue ? `${q.intention.cue}${q.intention.location ? ` · ${q.intention.location}` : ''}` : 'Not set. Edit the quest to add a cue.'}
+            </div>
+            <div className="rounded-lg border border-white/[0.07] bg-[#0a0a13] px-3 py-2.5">
+              <span className="mb-0.5 block text-[12px] font-semibold text-slate-500">Minimum version</span>
+              {q.intention?.minVersion || 'Not set.'}
+            </div>
+            <div className="rounded-lg border border-white/[0.07] bg-[#0a0a13] px-3 py-2.5">
+              <span className="mb-0.5 block text-[12px] font-semibold text-slate-500">About</span>
+              {q.description || 'No notes.'}
+            </div>
+            <div className="col-span-3">{renderUnlockBar(q)}{renderFrictionSection(q)}</div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const questTools = (
     <>
       {hasCreatedCharacter && journey.show && (
@@ -2627,11 +2752,11 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 antialiased selection:bg-[#d4af37]/30 selection:text-white">
+    <div className="pc-ui min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[248px] antialiased selection:bg-[#d4af37]/30 selection:text-white">
       
       {/* Toast Alert popups */}
       {toastMessage && (
-        <div role="status" className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] sm:w-auto max-w-md bg-[#15152a] border border-[#d4af37]/30 text-[#d4af37] px-4 sm:px-5 py-3 rounded-lg shadow-2xl font-mono text-xs flex items-center gap-2.5 animate-fade-in">
+        <div role="status" className="fixed top-[calc(env(safe-area-inset-top)+0.75rem)] left-1/2 -translate-x-1/2 lg:top-auto lg:bottom-6 lg:left-[calc(50%+124px)] z-50 w-[calc(100%-2rem)] sm:w-auto max-w-md bg-[#15152a] border border-[#d4af37]/30 text-[#d4af37] px-4 sm:px-5 py-3 rounded-lg shadow-2xl font-mono text-xs flex items-center gap-2.5 animate-fade-in">
           <Sparkles className="w-4 h-4 text-[#d4af37] shrink-0" />
           <span>{toastMessage}</span>
         </div>
@@ -2653,7 +2778,7 @@ export default function App() {
         <div
           id="streak-banner"
           role="status"
-          className="fixed top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] sm:w-auto max-w-md flex items-center gap-3 rounded-xl border border-orange-500/45 bg-[#1a0f0a]/95 px-4 py-3 shadow-[0_0_28px_rgba(234,88,12,0.25)] animate-fade-in"
+          className="fixed top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 -translate-x-1/2 lg:top-6 lg:left-[calc(50%+124px)] z-50 w-[calc(100%-2rem)] sm:w-auto max-w-md flex items-center gap-3 rounded-xl border border-orange-500/45 bg-[#1a0f0a]/95 px-4 py-3 shadow-[0_0_28px_rgba(234,88,12,0.25)] animate-fade-in"
         >
           <Flame className="w-6 h-6 text-orange-400 shrink-0" />
           <div className="min-w-0">
@@ -2664,11 +2789,11 @@ export default function App() {
       )}
 
       {/* HEADER BAR */}
-      <header className="border-b border-[#d4af37]/30 bg-[#15152a]/90 backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
-        <div className="relative max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <header className="border-b border-[#d4af37]/30 bg-[#15152a]/90 backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:bg-[#0d0d18] lg:backdrop-blur-none lg:pt-0">
+        <div className="relative max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 h-14 sm:h-16 flex items-center justify-between gap-2 lg:h-full lg:max-w-none lg:mx-0 lg:flex-col lg:items-stretch lg:justify-start lg:gap-0 lg:px-3.5 lg:pt-5 lg:pb-4">
           
           {/* Logo */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0 lg:order-1 lg:gap-2.5 lg:px-2 lg:pb-6">
             <img src="/logo.png" alt="Habit Quest Logo" className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 object-contain rounded-md drop-shadow-md glow-active" onError={(e) => {
               // Fallback to the CSS sigil if image is missing
               e.currentTarget.style.display = 'none';
@@ -2677,40 +2802,43 @@ export default function App() {
               }
             }} />
             <div className="w-3.5 h-3.5 bg-gradient-to-r from-[#d4af37] to-[#aa7c11] rounded-sm rotate-45 border border-[#d4af37]/30 shadow-md glow-active hidden" />
-            <h1 className="max-[359px]:sr-only font-serif text-[15px] sm:text-lg font-bold tracking-[0.1em] sm:tracking-[0.25em] text-[#d4af37] uppercase select-none cursor-default whitespace-nowrap">
-              HABITQUEST
+            <h1 className="max-[359px]:sr-only font-serif text-[15px] sm:text-lg font-bold tracking-[0.1em] sm:tracking-[0.25em] text-[#d4af37] uppercase select-none cursor-default whitespace-nowrap lg:normal-case lg:tracking-[0.01em] lg:font-semibold lg:text-[#f0d77a]">
+              <span className="lg:hidden">HABITQUEST</span><span className="hidden lg:inline">Habit Quest</span>
             </h1>
           </div>
 
           {/* Primary navigation on PC — in the bar, so it stays in view. */}
-          <nav aria-label="Primary" className="hidden lg:flex items-center gap-0.5 rounded-full border border-white/10 bg-[#0d0d1f] p-1 lg:mr-auto lg:ml-6 xl:ml-10">
+          <nav aria-label="Primary" className="hidden lg:flex lg:order-2 flex-col gap-0.5">
             {([
-              { key: 'character', label: 'Character' },
-              { key: 'quests', label: 'Quests' },
-              { key: 'growth', label: 'Growth' },
+              { key: 'quests', label: 'Quests', icon: Swords, k: '1' },
+              { key: 'character', label: 'Character', icon: UserRound, k: '2' },
+              { key: 'growth', label: 'Growth', icon: Sprout, k: '3' },
             ] as const).map((t) => (
               <button
                 key={t.key}
                 data-tour={`tab-${t.key}`}
-                onClick={() => { if (mainTab !== t.key) { setMainTab(t.key); window.scrollTo({ top: 0 }); } }}
+                onClick={() => goTab(t.key)}
                 aria-current={mainTab === t.key ? 'page' : undefined}
-                className={`rounded-full px-3.5 xl:px-5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
-                  mainTab === t.key
-                    ? 'bg-[#d4af37] text-[#050510]'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/5'
+                className={`flex items-center gap-3 rounded-[9px] px-2.5 py-2 text-left text-[14px] font-medium transition-colors cursor-pointer ${
+                  mainTab === t.key ? 'bg-[#d4af37]/10 text-[#f0d77a]' : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-100'
                 }`}
               >
+                <t.icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
                 {t.label}
+                <kbd className="ml-auto rounded-[5px] border border-white/10 px-1.5 font-sans text-[11px] font-medium text-slate-600" aria-hidden>{t.k}</kbd>
               </button>
             ))}
           </nav>
 
-          {/* Controls & Sync */}
-          <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
+          {/* Controls & Sync — a row in the top bar on phones; on PC the pieces
+              spread down the sidebar (lg:contents + lg:order-*). */}
+          <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0 lg:contents">
+            {/* Small tools: a row at the foot of the sidebar on PC; no box on phones. */}
+            <div className="contents lg:order-8 lg:flex lg:items-center lg:justify-between lg:px-1 lg:pt-2">
             {/* PWA Install */}
             <button
               onClick={handleInstallApp}
-              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5"
               title="Install App"
             >
               <Download className="w-4 h-4" />
@@ -2719,7 +2847,7 @@ export default function App() {
             {/* Reminders */}
             <button
               onClick={() => setIsRemindersOpen(true)}
-              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer ${
+              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 reminders.enabled
                   ? 'border-[#d4af37]/40 text-[#d4af37]'
                   : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
@@ -2734,7 +2862,7 @@ export default function App() {
             <button
               onClick={() => updateFeel({ sound: !feel.sound })}
               aria-pressed={feel.sound}
-              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer ${
+              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 feel.sound ? 'border-[#d4af37]/40 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
               }`}
               title={feel.sound ? 'Sound on' : 'Sound off'}
@@ -2744,7 +2872,7 @@ export default function App() {
             <button
               onClick={() => updateFeel({ calm: !feel.calm })}
               aria-pressed={feel.calm}
-              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer ${
+              className={`hidden sm:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 feel.calm ? 'border-[#d4af37]/40 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
               }`}
               title={feel.calm ? 'Calm mode on — fewer effects' : 'Calm mode off'}
@@ -2755,7 +2883,7 @@ export default function App() {
             {/* Replay the walk-through */}
             <button
               onClick={startTour}
-              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5"
               title="App tour"
               aria-label="App tour"
             >
@@ -2765,11 +2893,12 @@ export default function App() {
             {/* Theme Toggle */}
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="hidden sm:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+              className="hidden sm:block lg:hidden p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
               title="Toggle Theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+            </div>
 
             {/* Sync trigger button */}
             <button
@@ -2781,7 +2910,7 @@ export default function App() {
               data-tour="sync"
               title={syncEmail ? `Sync active — ${syncEmail}` : 'Cloud sync'}
               aria-label={syncEmail ? 'Sync active' : 'Cloud sync'}
-              className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border text-[10px] font-mono uppercase tracking-wider cursor-pointer transition-all shrink-0 ${
+              className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border text-[10px] font-mono uppercase tracking-wider cursor-pointer transition-all shrink-0 lg:order-7 lg:mt-3 lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2 lg:normal-case lg:tracking-normal lg:font-sans lg:text-[12.5px] lg:hover:bg-white/5 ${
                 syncEmail
                   ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400'
                   : 'border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-white'
@@ -2789,12 +2918,14 @@ export default function App() {
             >
               <div className={`w-1.5 h-1.5 rounded-full ${syncEmail ? 'bg-emerald-500 animate-pulse' : 'bg-slate-600'}`} />
               <Cloud className="w-3.5 h-3.5 sm:hidden" aria-hidden />
-              <span className="hidden sm:inline">{syncEmail ? 'SYNC ACTIVE' : 'SYNC'}</span>
+              <span className="hidden sm:inline lg:hidden">{syncEmail ? 'SYNC ACTIVE' : 'SYNC'}</span>
+              <span className="hidden lg:inline">{syncEmail ? 'Sync on' : 'Not synced'}</span>
+              {!syncEmail && <span className="hidden lg:inline ml-auto font-medium text-[#d4af37]">Turn on sync</span>}
             </button>
 
             {/* Sync dropdown popover */}
             {isSyncOpen && (
-              <div className="absolute top-full mt-2 left-3 right-3 sm:left-auto sm:right-20 sm:w-72 bg-[#15152a] border border-[#d4af37]/30 rounded-xl sm:rounded-lg p-4 shadow-2xl z-40 animate-fade-in">
+              <div className="absolute top-full mt-2 left-3 right-3 sm:left-auto sm:right-20 sm:w-72 lg:top-auto lg:mt-0 lg:bottom-14 lg:left-[calc(100%+10px)] lg:right-auto bg-[#15152a] border border-[#d4af37]/30 rounded-xl sm:rounded-lg p-4 shadow-2xl z-40 animate-fade-in">
                 <h4 className="font-serif text-xs font-bold text-[#d4af37] uppercase mb-1">
                   Optional Cloud Sync
                 </h4>
@@ -2952,23 +3083,43 @@ export default function App() {
             {/* Focus timer while it runs, hidden — a candle chip next to Resist */}
             {hasCreatedCharacter && focusRun && !focusView && <FocusChip run={focusRun} onOpen={() => setFocusView({ kind: 'run' })} />}
 
-            {/* Resist on PC — in the bar, always one click away, never over content */}
+            {/* Resist on PC — high in the sidebar, always one click away */}
+            {hasCreatedCharacter && <p className="hidden lg:block lg:order-3 px-2 pt-6 pb-2 text-[12px] font-medium text-slate-600">When an urge hits</p>}
             {hasCreatedCharacter && (
               <button
                 type="button"
                 id="resist-btn"
                 onClick={() => setResist({ shadowId: null })}
-                className="hidden lg:flex items-center gap-1.5 rounded-full border border-orange-300/80 bg-gradient-to-br from-orange-900 to-orange-700 px-3.5 py-1.5 font-sans text-[11px] font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_14px_rgba(251,146,60,0.4)] transition-all hover:shadow-[0_0_20px_rgba(251,146,60,0.65)] hover:brightness-110 cursor-pointer shrink-0"
+                className="hidden lg:flex lg:order-3 items-center justify-center gap-2 rounded-[10px] border border-orange-400/55 bg-gradient-to-b from-[#c2551c] to-[#9a3f12] px-3.5 py-2.5 font-sans text-[14px] font-semibold text-orange-50 shadow-[0_6px_18px_-6px_rgba(234,122,47,0.55)] transition-all hover:brightness-110 cursor-pointer shrink-0"
                 aria-label="Resist an urge"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true"><path d="M12 2 L20 6 V12 Q20 18 12 22 Q4 18 4 12 V6Z" fill="#1a0d05" stroke="#fb923c" strokeWidth="1.6" /><path d="M12 7 Q15 11 14 14 Q13 16 12 16 Q10 16 10 14 Q9.5 11 12 7Z" fill="#fb923c" /></svg>
                 Resist
+                <kbd className="ml-1 rounded-[5px] border border-white/25 px-1.5 font-sans text-[11px] font-medium text-orange-100/80" aria-hidden>R</kbd>
+              </button>
+            )}
+
+            {/* PC: the rest of the sidebar — room, then who you are */}
+            <div className="hidden lg:block lg:order-5 lg:flex-1 lg:min-h-6" aria-hidden />
+            {hasCreatedCharacter && (
+              <button
+                type="button"
+                onClick={() => goTab('character')}
+                className="hidden lg:flex lg:order-6 items-center gap-2.5 rounded-[10px] border border-white/[0.07] bg-[#12121e] p-2.5 text-left transition-colors hover:border-white/15 cursor-pointer"
+                title="Open your character"
+              >
+                <ClassHero cls={userClass} look={heroLook} tiers={legendTiers} bust backdrop={false} className="h-9 w-9 shrink-0 rounded-full border border-[#d4af37]/40 bg-[#0c0c1b]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold text-slate-100">{userName}</span>
+                  <span className="block text-[12px] text-slate-500">{CLASSES[userClass].name} · Level {levelProgress.level}</span>
+                  <span className="mt-1.5 block h-1 overflow-hidden rounded bg-white/[0.07]"><span className="block h-full rounded bg-[#d4af37]" style={{ width: `${Math.min(100, (levelProgress.currentXp / levelProgress.nextLevelCost) * 100)}%` }} /></span>
+                </span>
               </button>
             )}
 
             {/* Current Date Display */}
             <div
-              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0 ${focusRun && !focusView ? 'lg:max-xl:hidden' : ''}`}
+              className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0 lg:hidden"
               title={formatDateLabel(currentMockDate)}
             >
               <Calendar className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
@@ -3021,8 +3172,104 @@ export default function App() {
       </header>
 
       {/* CORE LAYOUT */}
-      <main className="max-w-7xl 2xl:max-w-[1500px] mx-auto px-3 sm:px-4 mt-4 sm:mt-6 lg:mt-8">
+      <main className="max-w-7xl 2xl:max-w-[1500px] mx-auto px-3 sm:px-4 mt-4 sm:mt-6 lg:mt-8 lg:px-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* PC page header: what this tab is about, at a glance */}
+          {isDesktop && hasCreatedCharacter && mainTab !== 'character' && (
+            <div data-testid="page-head" className="lg:col-span-12 lg:order-first">
+              <div className="flex items-end gap-6">
+                <div className="min-w-0">
+                  <p className="text-[13px] font-medium text-slate-500">{mainTab === 'quests' ? formatDateLabel(currentMockDate) : 'Growth'}</p>
+                  <h1 className="mt-0.5 font-serif text-[30px] font-semibold leading-tight tracking-[-0.01em] text-slate-50">
+                    {mainTab === 'quests' ? `${greeting}, ${userName}` : 'Less of what pulls you down'}
+                  </h1>
+                  <p className="mt-1 text-[14px] text-slate-400">
+                    {mainTab === 'quests'
+                      ? daytimeDailies.length === 0
+                        ? 'No daily quests yet. Add one to get going.'
+                        : countDaytimeClearedToday >= daytimeDailies.length
+                          ? `All ${daytimeDailies.length} daily quests done today.`
+                          : `${countDaytimeClearedToday} of ${daytimeDailies.length} daily quests done today.`
+                      : 'Name what you want less of, see what it gives you, and pick a swap. Then press Resist when it strikes.'}
+                  </p>
+                </div>
+                {mainTab === 'quests' && (
+                  <button
+                    type="button"
+                    onClick={() => setIsAddQuestOpen(true)}
+                    className="ml-auto inline-flex shrink-0 items-center gap-2 rounded-[9px] bg-gradient-to-b from-[#e2bf4a] to-[#b8921f] px-4 py-2 text-[13px] font-semibold text-[#1a1405] shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] transition hover:brightness-110 cursor-pointer"
+                  >
+                    <Plus className="h-4 w-4" /> New quest
+                    <kbd className="rounded-[5px] border border-black/20 px-1.5 text-[11px] font-medium text-[#1a1405]/70" aria-hidden>N</kbd>
+                  </button>
+                )}
+              </div>
+              <div className={`mt-5 grid gap-3 ${mainTab === 'quests' ? 'grid-cols-4' : 'grid-cols-3'}`}>
+                {(mainTab === 'quests'
+                  ? [
+                      { label: 'Total XP', value: totalXp.toLocaleString(), note: xpLast7Days > 0 ? `+${xpLast7Days} this week` : '', good: xpTrend >= 0 },
+                      { label: 'Day streak', value: String(appWideStreak), note: shields.bank > 0 ? `${shields.bank} shield${shields.bank > 1 ? 's' : ''} ready` : '' },
+                      { label: 'Quests cleared', value: totalCleared.toLocaleString(), note: '' },
+                      { label: 'Focus today', value: formatMinutes(focusToday), note: focusToday > 0 ? '' : 'Start one from any quest' },
+                    ]
+                  : [
+                      { label: 'Willpower', value: String(countWillpower(triggerEvents)), note: '' },
+                      { label: 'Urges resisted today', value: String(cuesResistedToday), note: '' },
+                      { label: 'Resist streak', value: `${resistStreak} ${resistStreak === 1 ? 'day' : 'days'}`, note: '' },
+                    ]
+                ).map((k) => (
+                  <div key={k.label} className="rounded-xl border border-white/[0.07] bg-[#12121e] px-4 py-3.5">
+                    <p className="text-[12.5px] font-medium text-slate-400">{k.label}</p>
+                    <p className="mt-1 whitespace-nowrap text-[24px] font-semibold leading-tight tabular-nums tracking-[-0.01em] text-slate-50">{k.value}</p>
+                    <p className={`mt-0.5 min-h-[18px] truncate text-[12px] font-medium ${'good' in k && k.good ? 'text-emerald-300' : 'text-slate-500'}`}>{k.note}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* PC character banner: the hero, who you are, and your ranks */}
+          {isDesktop && hasCreatedCharacter && mainTab === 'character' && (
+            <div data-testid="hero-banner" className="lg:col-span-12 lg:order-first relative grid grid-cols-[150px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_minmax(300px,380px)] items-center gap-x-8 gap-y-5 overflow-hidden rounded-2xl border border-[#d4af37]/20 px-7 py-5 bg-[radial-gradient(600px_260px_at_12%_40%,rgba(59,110,220,0.16),transparent_70%),radial-gradient(500px_200px_at_90%_0%,rgba(212,175,55,0.07),transparent_70%)] bg-[#12121e]">
+              <ClassHero cls={userClass} look={heroLook} tiers={legendTiers} fire={heroFire} gear={heroGear} aura={heroAura} idle className="row-span-2 xl:row-span-1 mx-auto -my-3 w-[140px] xl:w-[170px] aspect-[2/3]" title="Your hero" />
+              <div className="min-w-0">
+                <p className="flex items-center gap-2 text-[13px] font-semibold text-[#d4af37]">
+                  {CLASSES[userClass].name}
+                  <button
+                    type="button"
+                    onClick={() => { setEditName(userName); setEditClass(userClass); setEditLook(heroLook); setIsEditingCharacter(true); }}
+                    className="rounded-md p-1 text-slate-500 hover:bg-white/5 hover:text-slate-100 cursor-pointer"
+                    title="Edit profile"
+                    aria-label="Edit profile"
+                  >
+                    <Edit2 className="h-3.5 w-3.5" />
+                  </button>
+                </p>
+                <h1 className="font-serif text-[40px] font-semibold leading-[1.05] tracking-[-0.01em] text-slate-50">{userName}</h1>
+                <p className="mt-1 text-[14px] text-slate-400">
+                  {characterTitle} · {appWideStreak}-day streak · {unlockedAchievementsCount} of {ACHIEVEMENTS.length} achievements
+                </p>
+                <div className="mt-5 max-w-[440px]">
+                  <div className="mb-1.5 flex justify-between text-[13px]">
+                    <span className="font-semibold text-slate-100">Level {levelProgress.level}</span>
+                    <span className="tabular-nums text-slate-500">{levelProgress.currentXp} / {levelProgress.nextLevelCost} XP</span>
+                  </div>
+                  <div className="h-[7px] overflow-hidden rounded bg-white/[0.07]">
+                    <div className="h-full rounded bg-gradient-to-r from-[#b8921f] to-[#f0d77a]" style={{ width: `${Math.min(100, (levelProgress.currentXp / levelProgress.nextLevelCost) * 100)}%` }} />
+                  </div>
+                </div>
+              </div>
+              <div className="col-start-2 xl:col-start-auto grid max-w-[440px] xl:max-w-none gap-2.5">
+                {(Object.keys(STATS) as StatType[]).map((st) => (
+                  <div key={st} className="grid grid-cols-[64px_minmax(0,1fr)_56px] items-center gap-3 text-[13px]" title={`${statXps[st]} XP total · ${STATS[st].covers}`}>
+                    <span className="text-slate-400">{STATS[st].name}</span>
+                    <div className="h-[5px] overflow-hidden rounded bg-white/[0.07]"><div className="h-full rounded" style={{ width: `${getStatRankProgress(st).percentage}%`, backgroundColor: STATS[st].color }} /></div>
+                    <span className={`text-right font-semibold tabular-nums ${statRanks[st] > 0 ? 'text-slate-100' : 'text-slate-600'}`}>Rank {statRanks[st]}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           
           {/* =========================================================
               LEFT COLUMN (CHARACTER, LEDGER, ACHIEVEMENTS)
@@ -3031,11 +3278,11 @@ export default function App() {
           <div
             ref={sideRef}
             style={isDesktop && mainTab !== 'growth' ? { top: sideTop } : undefined}
-            className={`contents lg:order-1 ${mainTab === 'growth' ? 'lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start lg:col-span-12' : 'lg:block lg:space-y-6 lg:col-span-4 lg:sticky lg:self-start'}`}
+            className={`contents ${mainTab === 'quests' ? 'lg:order-2' : 'lg:order-1'} ${mainTab === 'growth' ? 'lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start lg:col-span-12' : 'lg:block lg:space-y-6 lg:col-span-4 lg:sticky lg:self-start'}`}
           >
 
             {/* CHARACTER CARD */}
-            <div id="character-panel" className={`order-1 lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative overflow-hidden ${show('character')}`}>
+            <div id="character-panel" className={`order-1 lg:order-none lg:hidden bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative overflow-hidden ${show('character')}`}>
               <div className="flex justify-between items-center mb-4">
                 <span className="font-mono text-[10px] text-slate-500 uppercase tracking-widest">
                   CHARACTER
@@ -3132,7 +3379,7 @@ export default function App() {
             </div>
 
             {/* LEDGER CARD */}
-            <div id="ledger-stats-panel" className={`order-4 lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] ${show('quests')}`}>
+            <div id="ledger-stats-panel" className={`order-4 lg:order-none lg:hidden bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] ${show('quests')}`}>
               <h3 className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-4">
                 LEDGER
               </h3>
@@ -3387,16 +3634,17 @@ export default function App() {
               RIGHT COLUMN (QUEST LOG, BALANCE, CHRONICLE)
               order-1 on phones so the quest board leads the page.
               ========================================================= */}
-          <div className={`${mainTab === 'growth' ? 'hidden' : 'contents lg:block'} lg:order-2 lg:col-span-8 lg:space-y-6`}>
+          <div className={`${mainTab === 'growth' ? 'hidden' : 'contents lg:block'} ${mainTab === 'quests' ? 'lg:order-1' : 'lg:order-2'} lg:col-span-8 lg:space-y-6`}>
 
             {/* QUEST LOG CARD */}
             <div id="quest-log-card" className={`${dayPhase === 'day' ? 'order-3' : 'order-first'} lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-6 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative ${show('quests')}`}>
               <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-5 sm:mb-6 border-b border-white/5 pb-3">
                 <div className="min-w-0">
-                  <h2 className="font-serif text-base sm:text-lg font-bold text-[#d4af37] uppercase tracking-widest whitespace-nowrap">
-                    {questViewMode === 'list' ? 'QUEST LOG' : questViewMode === 'paths' ? 'MY PATHS' : 'TASK SKILL TREE'}
+                  <h2 className="font-serif text-base sm:text-lg font-bold text-[#d4af37] uppercase tracking-widest whitespace-nowrap lg:normal-case lg:tracking-normal lg:font-semibold lg:text-slate-100">
+                    <span className="lg:hidden">{questViewMode === 'list' ? 'QUEST LOG' : questViewMode === 'paths' ? 'MY PATHS' : 'TASK SKILL TREE'}</span>
+                    <span className="hidden lg:inline">{questViewMode === 'list' ? 'Quest log' : questViewMode === 'paths' ? 'My paths' : 'Skill tree'}</span>
                   </h2>
-                  <p className="font-mono text-[9px] text-slate-500 uppercase mt-0.5">
+                  <p className="font-mono text-[9px] text-slate-500 uppercase mt-0.5 lg:hidden">
                     {questViewMode === 'list' ? 'Your Current Habits and Milestones' : questViewMode === 'paths' ? 'Skill Trees Forged by Your Hand' : 'Path of Progression'}
                   </p>
                 </div>
@@ -3430,7 +3678,7 @@ export default function App() {
                         questViewMode === 'tree' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      TREE
+                      <span className="lg:hidden">TREE</span><span className="hidden lg:inline">Skill tree</span>
                     </button>
                     <button
                       role="tab"
@@ -3440,7 +3688,7 @@ export default function App() {
                         questViewMode === 'paths' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      PATHS
+                      <span className="lg:hidden">PATHS</span><span className="hidden lg:inline">My paths</span>
                     </button>
                     <button
                       role="tab"
@@ -3450,11 +3698,11 @@ export default function App() {
                         questViewMode === 'list' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      LIST
+                      <span className="lg:hidden">LIST</span><span className="hidden lg:inline">List</span>
                     </button>
                   </div>
                   {questViewMode === 'list' && (
-                    <div className="font-mono text-[10px] text-slate-300 bg-[#1a1a2e] border border-white/5 py-1.5 px-3 rounded">
+                    <div className="font-mono text-[10px] text-slate-300 bg-[#1a1a2e] border border-white/5 py-1.5 px-3 rounded lg:hidden">
                       <span className="text-[#d4af37] font-bold">{countStandingSatisfied}</span> of {activeQuests.length} standing cleared
                     </div>
                   )}
@@ -3520,10 +3768,10 @@ export default function App() {
                   unfinished quests recede while you wind down. */}
               <div className={`space-y-4 mb-8 transition-opacity duration-500 ${dayPhase === 'campfire' ? 'opacity-50' : ''}`}>
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
-                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    DAILY QUESTS
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider lg:normal-case lg:tracking-normal lg:text-[13px] lg:text-slate-300">
+                    <span className="lg:hidden">DAILY QUESTS</span><span className="hidden lg:inline">Daily</span>
                   </h3>
-                  <span className="font-mono text-[9px] text-slate-500 uppercase">
+                  <span className="font-mono text-[9px] text-slate-500 uppercase lg:normal-case lg:font-normal lg:tracking-normal lg:text-[12.5px]">
                     {countDaytimeClearedToday} of {daytimeDailies.length} cleared today
                   </span>
                 </div>
@@ -3531,7 +3779,7 @@ export default function App() {
                 {daytimeDailies.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing daily quests. Click "+ Add a Quest" to establish one!</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-white/[0.06]">
                     {daytimeDailies.map((q) => {
                       const completedToday = isLoggedToday(q.id);
                       const config = STATS[q.stat];
@@ -3539,6 +3787,7 @@ export default function App() {
                       const baseChanceXp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
                       const todayIsMin = ledger.some((e) => e.questId === q.id && e.date === currentMockDate && e.kind === 'minimum');
 
+                      if (isDesktop) return renderDeskRow(q, { done: completedToday, streak, todayIsMin });
                       return (
                         <SwipeRow key={q.id} disabled={completedToday} onComplete={() => handleToggleCheckCircle(q)} onMinimum={() => handleLogMinimum(q)}>
                         <div
@@ -3641,10 +3890,10 @@ export default function App() {
               {/* WEEKLY QUESTS CONTAINER */}
               <div className="space-y-4 mb-8">
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
-                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    WEEKLY QUESTS
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider lg:normal-case lg:tracking-normal lg:text-[13px] lg:text-slate-300">
+                    <span className="lg:hidden">WEEKLY QUESTS</span><span className="hidden lg:inline">Weekly</span>
                   </h3>
-                  <span className="font-mono text-[9px] text-slate-500 uppercase">
+                  <span className="font-mono text-[9px] text-slate-500 uppercase lg:normal-case lg:font-normal lg:tracking-normal lg:text-[12.5px]">
                     {countWeekliesSatisfiedThisWeek} of {activeWeeklies.length} on target this week
                   </span>
                 </div>
@@ -3652,7 +3901,7 @@ export default function App() {
                 {activeWeeklies.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing weekly quests. Click "+ Add a Quest" to establish one!</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-white/[0.06]">
                     {activeWeeklies.map((q) => {
                       const loggedToday = isLoggedToday(q.id);
                       const satisfiedThisWeek = isWeeklySatisfied(q);
@@ -3662,6 +3911,12 @@ export default function App() {
                       const currentWeekCount = getWeeklyCompletionsCount(q.id);
                       const todayIsMin = ledger.some((e) => e.questId === q.id && e.date === currentMockDate && e.kind === 'minimum');
 
+                      if (isDesktop) return renderDeskRow(q, {
+                        done: loggedToday,
+                        streak,
+                        todayIsMin,
+                        extra: <span className={`tabular-nums font-medium ${satisfiedThisWeek ? 'text-emerald-300' : 'text-slate-400'}`}>{currentWeekCount} of {q.target} this week</span>,
+                      });
                       return (
                         <SwipeRow key={q.id} disabled={loggedToday} onComplete={() => handleToggleCheckCircle(q)} onMinimum={() => handleLogMinimum(q)}>
                         <div
@@ -3769,10 +4024,10 @@ export default function App() {
               {/* MILESTONES CONTAINER */}
               <div className="space-y-4 mb-4">
                 <div className="flex justify-between items-center border-b border-white/5 pb-1.5">
-                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">
-                    MILESTONES
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider lg:normal-case lg:tracking-normal lg:text-[13px] lg:text-slate-300">
+                    <span className="lg:hidden">MILESTONES</span><span className="hidden lg:inline">Milestones</span>
                   </h3>
-                  <span className="font-mono text-[9px] text-slate-500 uppercase">
+                  <span className="font-mono text-[9px] text-slate-500 uppercase lg:normal-case lg:font-normal lg:tracking-normal lg:text-[12.5px]">
                     {countMilestonesCleared} of {activeMilestones.length} cleared
                   </span>
                 </div>
@@ -3780,12 +4035,13 @@ export default function App() {
                 {activeMilestones.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing milestone quests. Click "+ Add a Quest" to declare a grand task!</p>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-white/[0.06]">
                     {activeMilestones.map((q) => {
                       const cleared = isMilestoneSatisfied(q.id);
                       const config = STATS[q.stat];
                       const baseChanceXp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
 
+                      if (isDesktop) return renderDeskRow(q, { done: cleared });
                       return (
                         <SwipeRow key={q.id} disabled={cleared} onComplete={() => handleToggleCheckCircle(q)}>
                         <div
