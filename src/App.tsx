@@ -73,23 +73,15 @@ import DebuffPanel from './components/DebuffPanel';
 import TraitPanel from './components/TraitPanel';
 import DawnRitual from './components/DawnRitual';
 import Campfire from './components/Campfire';
-import RemindersModal from './components/RemindersModal';
 import { pushActiveHere, disablePush } from './utils/push';
 import { pickBounty, bountyClaimed, daysAway, comebackQuest, COMEBACK_DAYS } from './utils/retention';
-import WelcomeBack from './components/WelcomeBack';
 import WeeklyRecap from './components/WeeklyRecap';
 import LegendCard from './components/LegendCard';
-import ChapterMoment from './components/ChapterMoment';
 import JourneyCard from './components/JourneyCard';
-import IntroTour from './components/IntroTour';
-import QuickIntro from './components/QuickIntro';
 import BuddyCard from './components/BuddyCard';
-import OathMoment from './components/OathMoment';
-import ResistFlow from './components/ResistFlow';
 import ShadowLairs, { ReplacementPlan } from './components/ShadowLairs';
 import PactsCard from './components/PactsCard';
 import IdentityCard from './components/IdentityCard';
-import GraduationMoment from './components/GraduationMoment';
 import { willpower as countWillpower, SURF_XP, HONEST_XP, identityOf, identityVotes, graduationReady, nextDifficulty } from './utils/cure';
 import { needsMedicalNotice } from './utils/safety';
 import ArmoryCard, { gearOf } from './components/ArmoryCard';
@@ -125,6 +117,21 @@ import {
 const AddQuestModal = lazy(() => import('./components/AddQuestModal'));
 const ForgePathModal = lazy(() => import('./components/ForgePathModal'));
 const MasteryCelebration = lazy(() => import('./components/MasteryCelebration'));
+// Screens that only open on demand load in their own chunks, so the first
+// paint has less to download. Resist is fetched while idle right after
+// start-up and then rendered directly (no Suspense pause), so it still
+// opens instantly when an urge hits.
+type ResistFlowType = typeof import('./components/ResistFlow').default;
+let resistReady: ResistFlowType | null = null;
+const loadResist = () => import('./components/ResistFlow').then((m) => { resistReady = m.default; return m; });
+const ResistFlowLazy = lazy(loadResist);
+const RemindersModal = lazy(() => import('./components/RemindersModal'));
+const WelcomeBack = lazy(() => import('./components/WelcomeBack'));
+const ChapterMoment = lazy(() => import('./components/ChapterMoment'));
+const OathMoment = lazy(() => import('./components/OathMoment'));
+const GraduationMoment = lazy(() => import('./components/GraduationMoment'));
+const IntroTour = lazy(() => import('./components/IntroTour'));
+const QuickIntro = lazy(() => import('./components/QuickIntro'));
 
 // Real-world Supabase Sync client and service
 import { supabase } from './utils/supabase';
@@ -2011,6 +2018,13 @@ export default function App() {
   };
   const focusToday = focusMinutesOn(focusSessions, currentMockDate);
 
+  useEffect(() => {
+    const go = () => { loadResist().catch(() => {}); };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(go, { timeout: 4000 });
+    else setTimeout(go, 2500);
+  }, []);
+
   const greeting = (() => { const h = new Date().getHours(); return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
 
   // Switch tabs from the PC sidebar or a shortcut; back to the top of the page.
@@ -2794,7 +2808,7 @@ export default function App() {
           
           {/* Logo */}
           <div className="flex items-center gap-2 min-w-0 lg:order-1 lg:gap-2.5 lg:px-2 lg:pb-6">
-            <img src="/logo.png" alt="Habit Quest Logo" className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 object-contain rounded-md drop-shadow-md glow-active" onError={(e) => {
+            <img src="/logo-192.png" alt="Habit Quest Logo" className="w-7 h-7 sm:w-8 sm:h-8 shrink-0 object-contain rounded-md drop-shadow-md glow-active" onError={(e) => {
               // Fallback to the CSS sigil if image is missing
               e.currentTarget.style.display = 'none';
               if (e.currentTarget.nextElementSibling) {
@@ -4344,78 +4358,96 @@ export default function App() {
           Resist
         </button>
       )}
-      {resist && (
-        <ResistFlow
-          shadows={debuffs}
-          triggers={triggerEvents}
-          today={currentMockDate}
-          initialShadowId={resist.shadowId}
-          willpower={countWillpower(triggerEvents)}
-          userClass={userClass}
-          heroLook={heroLook}
-          tiers={legendTiers}
-          fire={heroFire}
-          gear={heroGear}
-          winXp={wardBonus(SURF_XP, boons.ward)}
-          onNewShadow={quickAddShadow}
-          onWin={resistWin}
-          onLose={resistLose}
-          onClose={() => setResist(null)}
-        />
-      )}
-      {hasCreatedCharacter && intro && !tour && !resist && (
-        <QuickIntro
-          name={userName}
-          cls={userClass}
-          look={heroLook}
-          quests={quests.filter((q) => q.active)}
-          isLoggedToday={isLoggedToday}
-          onAddQuest={handleAddQuest}
-          onLog={(q) => { if (!isLoggedToday(q.id)) handleToggleCheckCircle(q); }}
-          onExplore={() => endIntro('explore')}
-          onTour={() => endIntro('tour')}
-        />
-      )}
-      {hasCreatedCharacter && tour && !resist && (
-        <IntroTour name={userName} cls={userClass} look={heroLook} onTab={setMainTab} onDone={endTour} />
-      )}
-      {graduating && quests.find((q) => q.id === graduating) && (
-        <GraduationMoment quest={quests.find((q) => q.id === graduating)!} onRaise={() => graduate(true)} onKeep={() => graduate(false)} />
-      )}
-      {oathMoment && (
-        <OathMoment progress={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} onClose={() => setOathMoment(false)} />
-      )}
-      {chapterMoment && legend && (
-        <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} onClose={() => setChapterMoment(false)} />
-      )}
+      <Suspense fallback={null}>
+        {resist && (() => { const ResistFlow = resistReady ?? ResistFlowLazy; return (
+          <ResistFlow
+            shadows={debuffs}
+            triggers={triggerEvents}
+            today={currentMockDate}
+            initialShadowId={resist.shadowId}
+            willpower={countWillpower(triggerEvents)}
+            userClass={userClass}
+            heroLook={heroLook}
+            tiers={legendTiers}
+            fire={heroFire}
+            gear={heroGear}
+            winXp={wardBonus(SURF_XP, boons.ward)}
+            onNewShadow={quickAddShadow}
+            onWin={resistWin}
+            onLose={resistLose}
+            onClose={() => setResist(null)}
+          />
+        ); })()}
+      </Suspense>
+      <Suspense fallback={null}>
+        {hasCreatedCharacter && intro && !tour && !resist && (
+          <QuickIntro
+            name={userName}
+            cls={userClass}
+            look={heroLook}
+            quests={quests.filter((q) => q.active)}
+            isLoggedToday={isLoggedToday}
+            onAddQuest={handleAddQuest}
+            onLog={(q) => { if (!isLoggedToday(q.id)) handleToggleCheckCircle(q); }}
+            onExplore={() => endIntro('explore')}
+            onTour={() => endIntro('tour')}
+          />
+        )}
+      </Suspense>
+      <Suspense fallback={null}>
+        {hasCreatedCharacter && tour && !resist && (
+          <IntroTour name={userName} cls={userClass} look={heroLook} onTab={setMainTab} onDone={endTour} />
+        )}
+      </Suspense>
+      <Suspense fallback={null}>
+        {graduating && quests.find((q) => q.id === graduating) && (
+          <GraduationMoment quest={quests.find((q) => q.id === graduating)!} onRaise={() => graduate(true)} onKeep={() => graduate(false)} />
+        )}
+      </Suspense>
+      <Suspense fallback={null}>
+        {oathMoment && (
+          <OathMoment progress={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} onClose={() => setOathMoment(false)} />
+        )}
+      </Suspense>
+      <Suspense fallback={null}>
+        {chapterMoment && legend && (
+          <ChapterMoment progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} onClose={() => setChapterMoment(false)} />
+        )}
+      </Suspense>
 
-      {welcomeDays > 0 && (
-        <WelcomeBack
-          days={welcomeDays}
-          userName={userName}
-          userClass={userClass}
-          heroLook={heroLook}
-          tiers={legendTiers}
-          fire={heroFire}
-          gear={heroGear}
-          level={levelProgress.level}
-          quest={comebackQuest(quests, bountyQuest)}
-          isBounty={!!bountyQuest && comebackQuest(quests, bountyQuest)?.id === bountyQuest.id}
-          onDo={(q) => {
-            setWelcomeDays(0);
-            if (!isLoggedToday(q.id)) handleToggleCheckCircle(q);
-          }}
-          onClose={() => setWelcomeDays(0)}
-        />
-      )}
+      <Suspense fallback={null}>
+        {welcomeDays > 0 && (
+          <WelcomeBack
+            days={welcomeDays}
+            userName={userName}
+            userClass={userClass}
+            heroLook={heroLook}
+            tiers={legendTiers}
+            fire={heroFire}
+            gear={heroGear}
+            level={levelProgress.level}
+            quest={comebackQuest(quests, bountyQuest)}
+            isBounty={!!bountyQuest && comebackQuest(quests, bountyQuest)?.id === bountyQuest.id}
+            onDo={(q) => {
+              setWelcomeDays(0);
+              if (!isLoggedToday(q.id)) handleToggleCheckCircle(q);
+            }}
+            onClose={() => setWelcomeDays(0)}
+          />
+        )}
+      </Suspense>
 
-      <RemindersModal
-        isOpen={isRemindersOpen}
-        onClose={() => setIsRemindersOpen(false)}
-        settings={reminders}
-        onChange={setReminders}
-        signedIn={!!syncEmail}
-      />
+      <Suspense fallback={null}>
+        {isRemindersOpen && (
+          <RemindersModal
+            isOpen
+            onClose={() => setIsRemindersOpen(false)}
+            settings={reminders}
+            onChange={setReminders}
+            signedIn={!!syncEmail}
+          />
+        )}
+      </Suspense>
 
       {/* EDIT CHARACTER OVERLAY MODAL */}
       {isEditingCharacter && (
