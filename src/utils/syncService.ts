@@ -1,5 +1,5 @@
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from './supabase';
-import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath } from '../types';
+import { Quest, LedgerEntry, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, FocusSession } from '../types';
 import { mergePaths } from './paths';
 
 export interface SaveStateData {
@@ -19,6 +19,8 @@ export interface SaveStateData {
   triggerEvents?: TriggerEvent[];
   traitGoals?: TraitGoal[];
   customPaths?: CustomPath[];
+  /** Focus timer blocks; union by id on merge. */
+  focusSessions?: FocusSession[];
   deletedIds?: string[];
   liveClock?: boolean;
   /** Push-reminder hint (see utils/nudge); written by the app, read by hq-push. */
@@ -294,6 +296,12 @@ export function mergeSaves(local: SaveStateData, remote: SaveStateData): SaveSta
   if (Array.isArray(remote.traitGoals)) remote.traitGoals.forEach((g) => g && g.id && traitMap.set(g.id, g));
   const mergedTraitGoals = Array.from(traitMap.values());
 
+  // 2d'. Focus blocks: append-only records, union by id.
+  const focusMap = new Map<string, FocusSession>();
+  if (Array.isArray(local.focusSessions)) local.focusSessions.forEach((f) => f && f.id && focusMap.set(f.id, f));
+  if (Array.isArray(remote.focusSessions)) remote.focusSessions.forEach((f) => f && f.id && focusMap.set(f.id, f));
+  const mergedFocusSessions = Array.from(focusMap.values());
+
   // 2e. Tombstones — a record deleted on any device stays deleted. Union the
   // ids, then strip them from every union'd array so a stale copy on the other
   // side can't resurrect it. (Ledger is filtered too: friction XP entries are
@@ -329,6 +337,7 @@ export function mergeSaves(local: SaveStateData, remote: SaveStateData): SaveSta
     triggerEvents: notDeleted(mergedTriggerEvents),
     traitGoals: notDeleted(mergedTraitGoals),
     customPaths: mergePaths(local.customPaths, remote.customPaths, deletedSet),
+    focusSessions: notDeleted(mergedFocusSessions),
     deletedIds: Array.from(deletedSet),
     liveClock: Boolean(local.liveClock || remote.liveClock),
     currentMockDate: mergedCurrentMockDate,

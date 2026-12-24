@@ -4,6 +4,7 @@
  */
 
 import React, { useState } from 'react';
+import { FOCUS_LENGTHS, showsFocus } from '../utils/focus';
 import { X, Plus } from 'lucide-react';
 import {
   Quest,
@@ -40,6 +41,8 @@ export default function AddQuestModal({ isOpen, onClose, onAdd, userClass, editQ
   const [cue, setCue] = useState(editQuest?.intention?.cue ?? '');
   const [location, setLocation] = useState(editQuest?.intention?.location ?? '');
   const [minVersion, setMinVersion] = useState(editQuest?.intention?.minVersion ?? '');
+  // Focus timer length: undefined = the stat's default (ask on first use), 0 = off.
+  const [focusMinutes, setFocusMinutes] = useState<number | undefined>(editQuest?.focusMinutes);
   const [error, setError] = useState('');
 
   if (!isOpen) return null;
@@ -60,6 +63,7 @@ export default function AddQuestModal({ isOpen, onClose, onAdd, userClass, editQ
     setCue('');
     setLocation('');
     setMinVersion('');
+    setFocusMinutes(undefined);
     setError('');
   };
 
@@ -89,6 +93,7 @@ export default function AddQuestModal({ isOpen, onClose, onAdd, userClass, editQ
       ...(desc ? { description: desc } : {}),
       ...(intention ? { intention } : {}),
       ...(type === 'daily' && phase ? { phase } : {}),
+      ...(focusMinutes !== undefined ? { focusMinutes } : {}),
     };
 
     if (editQuest && onUpdate) {
@@ -255,6 +260,40 @@ export default function AddQuestModal({ isOpen, onClose, onAdd, userClass, editQ
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* FOCUS TIMER */}
+          <div>
+            <label className="block font-mono text-[10px] text-slate-400 uppercase tracking-widest mb-2 font-bold">
+              Focus timer
+            </label>
+            <div className="grid grid-cols-5 gap-2" role="group" aria-label="Focus timer length">
+              {[0, ...FOCUS_LENGTHS].map((m) => {
+                const on = (focusMinutes ?? (showsFocus({ stat }) ? -1 : 0)) === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setFocusMinutes(m)}
+                    className={`p-2 rounded-lg border text-center font-mono text-[10px] uppercase tracking-wider transition-all cursor-pointer ${
+                      on ? 'border-[#d4af37]/60 bg-[#d4af37]/10 text-[#d4af37]' : 'border-white/5 text-slate-400 hover:border-white/15'
+                    }`}
+                  >
+                    {m === 0 ? 'Off' : `${m}m`}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 font-sans text-[10px] text-slate-500 leading-snug">
+              {focusMinutes === 0
+                ? 'No Focus button on this quest.'
+                : focusMinutes
+                  ? `▶ Focus starts a ${focusMinutes}-minute block. No XP for the block itself; log the quest when you're done.`
+                  : showsFocus({ stat })
+                    ? '▶ Focus is on for this kind of quest. Pick a length now, or the first press asks.'
+                    : 'Off for this kind of quest. Pick a length to add a ▶ Focus button.'}
+            </p>
           </div>
 
           {/* IMPLEMENTATION INTENTION */}

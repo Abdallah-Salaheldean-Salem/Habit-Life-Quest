@@ -64,6 +64,14 @@ describe('mergeSaves', () => {
     expect(ids).toEqual(['a', 'b', 'c']);
   });
 
+  it('unions focus blocks by id across devices', () => {
+    const fs = (id: string) => ({ id, date: '2026-07-20', minutes: 25, planned: 25 });
+    const merged = mergeSaves(base({ focusSessions: [fs('a'), fs('b')] }), base({ focusSessions: [fs('b'), fs('c')] }));
+    expect(merged.focusSessions!.map((f) => f.id).sort()).toEqual(['a', 'b', 'c']);
+    // An old save with no focus blocks at all still merges cleanly.
+    expect(mergeSaves(base(), base()).focusSessions).toEqual([]);
+  });
+
   it('keeps a quest archived if either side archived it', () => {
     const local = base({ quests: [quest('q1', { active: true })] });
     const remote = base({ quests: [quest('q1', { active: false })] });

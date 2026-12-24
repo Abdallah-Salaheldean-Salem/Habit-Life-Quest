@@ -17,6 +17,7 @@ const fields = (over: Partial<SaveFields> = {}): SaveFields => ({
   triggerEvents: [{ id: 'te1' } as any],
   traitGoals: [],
   customPaths: [],
+  focusSessions: [{ id: 'fs1', date: '2026-07-26', minutes: 25, planned: 25, questId: 'q1' }],
   deletedIds: ['x'],
   liveClock: true,
   debuffLocalOnly: true,
@@ -69,5 +70,12 @@ describe('buildCloudSave', () => {
     expect(out.deletedIds).toEqual(['x']);
     expect(out.liveClock).toBe(true);
     expect(out.version).toBe(SCHEMA_VERSION);
+  });
+});
+
+describe('focus sessions', () => {
+  it('are kept in both the local and the cloud save', () => {
+    expect(buildLocalSave(fields()).focusSessions).toHaveLength(1);
+    expect(buildCloudSave(fields()).focusSessions).toHaveLength(1);
   });
 });

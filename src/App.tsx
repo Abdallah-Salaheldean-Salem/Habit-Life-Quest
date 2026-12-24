@@ -55,7 +55,7 @@ import {
   Compass
 } from 'lucide-react';
 
-import { Quest, LedgerEntry, UserClass, StatType, STATS, CLASSES, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, TraitId, TraitCheckin } from './types';
+import { Quest, LedgerEntry, UserClass, StatType, STATS, CLASSES, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, TraitId, TraitCheckin, FocusSession } from './types';
 import Sigil from './components/Sigil';
 import RadarChart from './components/RadarChart';
 import Chronicle from './components/Chronicle';
@@ -114,6 +114,11 @@ import {
 } from './utils/reminders';
 import { ACHIEVEMENTS } from './utils/achievements';
 import { useIsDesktop, useMediaQuery, useStickyTop } from './utils/useMedia';
+import FocusPanel, { FocusBar, FocusChip, FocusRowButton, FocusTitle, FocusView } from './components/FocusTimer';
+import {
+  FocusRun, loadRun, saveRun, startRun, pauseRun, resumeRun, remainingMs, elapsedMinutes, makeSession, nextBlockNumber,
+  loadLastBlock, saveLastBlock, breakMinutes, breakIdea, focusMinutesOn, formatMinutes, showsFocus, DEFAULT_FOCUS_MINUTES,
+} from './utils/focus';
 
 // Split out of the initial bundle — a modal and a one-off overlay that only
 // mount on demand, so their code (and confetti) loads when first needed.
@@ -227,6 +232,8 @@ export default function App() {
   const [triggerEvents, setTriggerEvents] = useState<TriggerEvent[]>([]);
   const [traitGoals, setTraitGoals] = useState<TraitGoal[]>([]);
   const [customPaths, setCustomPaths] = useState<CustomPath[]>([]);
+  // Focus timer blocks (see utils/focus) — saved and synced, no XP of their own.
+  const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   // Soft-delete tombstones so a sync can't resurrect a record deleted here.
   const [deletedIds, setDeletedIds] = useState<string[]>([]);
   // Real users track the real date; the demo mockup keeps its frozen clock.
@@ -413,7 +420,7 @@ export default function App() {
     // friction, debuffs, traits, tombstones and dates — a lossy backup).
     const data = buildLocalSave({
       userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
-      traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
+      traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
     });
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -464,6 +471,7 @@ export default function App() {
           triggerEvents: migrated.triggerEvents || [],
           traitGoals: migrated.traitGoals || [],
           customPaths: migrated.customPaths || [],
+          focusSessions: migrated.focusSessions || [],
           deletedIds: migrated.deletedIds || [],
           liveClock: isLive,
           debuffLocalOnly: migrated.debuffLocalOnly ?? debuffLocalOnly,
@@ -482,6 +490,7 @@ export default function App() {
         setTriggerEvents(fields.triggerEvents);
         setTraitGoals(fields.traitGoals);
         setCustomPaths(fields.customPaths);
+        setFocusSessions(fields.focusSessions);
         setDeletedIds(fields.deletedIds);
         setLiveClock(fields.liveClock);
         setDebuffLocalOnly(fields.debuffLocalOnly);
@@ -640,7 +649,7 @@ export default function App() {
       if (res.success && res.saveState) {
         let localState: SaveStateData = buildCloudSave({
           userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
-          traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
+          traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
         });
         
         const saved = localStorage.getItem(SAVE_KEY);
@@ -660,6 +669,7 @@ export default function App() {
               triggerEvents: migrated.triggerEvents || [],
               traitGoals: migrated.traitGoals || [],
           customPaths: migrated.customPaths || [],
+          focusSessions: migrated.focusSessions || [],
               deletedIds: migrated.deletedIds || [],
               liveClock: migrated.liveClock ?? Boolean(migrated.hasCreatedCharacter),
               debuffLocalOnly,
@@ -683,6 +693,7 @@ export default function App() {
         setFrictionItems(merged.frictionItems || []);
         setTraitGoals(merged.traitGoals || []);
         setCustomPaths(merged.customPaths || []);
+        setFocusSessions(merged.focusSessions || []);
         setDeletedIds(merged.deletedIds || []);
         const mergedLive = merged.liveClock ?? Boolean(merged.hasCreatedCharacter);
         setLiveClock(mergedLive);
@@ -705,7 +716,7 @@ export default function App() {
         // No remote save exists, push current local state to cloud
         let localState: SaveStateData = buildCloudSave({
           userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
-          traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
+          traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter: true,
         });
         
         const saved = localStorage.getItem(SAVE_KEY);
@@ -725,6 +736,7 @@ export default function App() {
               triggerEvents: migrated.triggerEvents || [],
               traitGoals: migrated.traitGoals || [],
           customPaths: migrated.customPaths || [],
+          focusSessions: migrated.focusSessions || [],
               deletedIds: migrated.deletedIds || [],
               liveClock: migrated.liveClock ?? Boolean(migrated.hasCreatedCharacter),
               debuffLocalOnly,
@@ -774,6 +786,7 @@ export default function App() {
         setTriggerEvents(migrated.triggerEvents || []);
         setTraitGoals(migrated.traitGoals || []);
         setCustomPaths(migrated.customPaths || []);
+        setFocusSessions(migrated.focusSessions || []);
         setDeletedIds(migrated.deletedIds || []);
         const isLive = migrated.liveClock ?? Boolean(migrated.hasCreatedCharacter);
         setLiveClock(isLive);
@@ -828,11 +841,11 @@ export default function App() {
     if (quests.length > 0 || ledger.length > 0 || customPaths.length > 0) {
       const stateToSave = buildLocalSave({
         userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
-        traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
+        traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail,
       });
       localStorage.setItem(SAVE_KEY, JSON.stringify(stateToSave));
     }
-  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail]);
+  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter, syncEmail]);
 
   // Automatic background push to Supabase on state change (if signed in).
   // Debounced: a burst of edits (toggling several quests, typing) collapses
@@ -847,7 +860,7 @@ export default function App() {
       if (session?.user) {
         const stateToSave = buildCloudSave({
           userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents,
-          traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter,
+          traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter,
           nudge: nudgeRef.current,
         });
         await pushSave(session.user.id, session.user.email || '', stateToSave);
@@ -861,7 +874,7 @@ export default function App() {
     return () => {
       if (pushTimer.current) clearTimeout(pushTimer.current);
     };
-  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter]);
+  }, [userName, userClass, heroLook, armory, quests, ledger, frictionItems, debuffs, triggerEvents, traitGoals, customPaths, focusSessions, deletedIds, liveClock, debuffLocalOnly, currentMockDate, hasCreatedCharacter]);
 
 
   const handleHardReset = () => {
@@ -879,6 +892,8 @@ export default function App() {
     setIsEditingCharacter(false);
     setTraitGoals([]);
     setCustomPaths([]);
+    setFocusSessions([]);
+    setFocusRun(null);
     setDeletedIds([]);
     setLiveClock(false);
     setCurrentMockDate(toDateStr(new Date()));
@@ -898,6 +913,8 @@ export default function App() {
     setTriggerEvents([]);
     setTraitGoals([]);
     setCustomPaths([]);
+    setFocusSessions([]);
+    setFocusRun(null);
     setDeletedIds([]);
     // The demo's seeded history is anchored to a fixed date — freeze the clock.
     setLiveClock(false);
@@ -1913,7 +1930,88 @@ export default function App() {
     }
   };
 
-  // Campfire micro-reflection — banks the day by logging one win into Spirit or
+  // ---------------------------------------------------------
+  // FOCUS — a Pomodoro timer for quests that take time (see utils/focus).
+  // A block earns no XP; finishing one offers to log the quest as usual.
+  // ---------------------------------------------------------
+  const [focusRun, setFocusRun] = useState<FocusRun | null>(() => loadRun());
+  const [focusView, setFocusView] = useState<FocusView | null>(null);
+  useEffect(() => { saveRun(focusRun); }, [focusRun]);
+
+  const focusAlert = (title: string, body: string) => {
+    playSfx('bell');
+    buzz([180, 90, 180]);
+    if (typeof document !== 'undefined' && document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      navigator.serviceWorker?.ready
+        .then((reg) => reg.showNotification(title, { body, tag: 'hq-focus', icon: '/logo-192.png', badge: '/logo-192.png', data: { url: '/' } }))
+        .catch(() => { /* ignore */ });
+    }
+  };
+
+  const focusLength = (questId?: string) => quests.find((x) => x.id === questId)?.focusMinutes || DEFAULT_FOCUS_MINUTES;
+
+  const startFocusBlock = (questId: string | undefined, title: string, minutes: number) => {
+    const now = Date.now();
+    setFocusRun(startRun({ minutes, block: nextBlockNumber(loadLastBlock(), now), questId, title }, now));
+    setFocusView({ kind: 'run' });
+  };
+
+  // The clock ran out: count the block (or end the break) and say so.
+  const finishFocus = (run: FocusRun) => {
+    const now = Date.now();
+    setFocusRun(null);
+    if (run.mode === 'focus') {
+      setFocusSessions((list) => [...list, makeSession({ date: currentMockDate, minutes: run.minutes, planned: run.minutes, questId: run.questId })]);
+      saveLastBlock(run.block, now);
+      setFocusView({ kind: 'done', minutes: run.minutes, block: run.block, questId: run.questId, title: run.title });
+      focusAlert('Block done ✓', `${run.minutes} minutes on "${run.title}".`);
+    } else {
+      setFocusView({ kind: 'breakover', questId: run.questId, title: run.title, planned: focusLength(run.questId) });
+      focusAlert('Break over', `Ready for another block on "${run.title}"?`);
+    }
+  };
+  const finishFocusRef = useRef(finishFocus);
+  finishFocusRef.current = finishFocus;
+  useEffect(() => {
+    if (!focusRun || focusRun.pausedLeft != null) return;
+    const check = () => { if (remainingMs(focusRun, Date.now()) <= 0) finishFocusRef.current(focusRun); };
+    const t = setTimeout(check, remainingMs(focusRun, Date.now()) + 50);
+    // Background tabs throttle timers; check again the moment the page is back.
+    document.addEventListener('visibilitychange', check);
+    return () => { clearTimeout(t); document.removeEventListener('visibilitychange', check); };
+  }, [focusRun]);
+
+  const handleFocusClick = (q: Quest) => {
+    if (focusRun) { setFocusView({ kind: 'run' }); return; }
+    if (q.focusMinutes) startFocusBlock(q.id, q.title, q.focusMinutes);
+    else setFocusView({ kind: 'pick', questId: q.id, title: q.title });
+  };
+  const handleFocusPick = (minutes: number) => {
+    if (focusView?.kind !== 'pick') return;
+    const { questId, title } = focusView;
+    setQuests((list) => list.map((x) => (x.id === questId ? { ...x, focusMinutes: minutes } : x)));
+    startFocusBlock(questId, title, minutes);
+  };
+  const handleFocusStop = () => {
+    if (!focusRun) return;
+    setFocusRun(null);
+    if (focusRun.mode === 'break') {
+      setFocusView({ kind: 'breakover', questId: focusRun.questId, title: focusRun.title, planned: focusLength(focusRun.questId) });
+      return;
+    }
+    const minutes = elapsedMinutes(focusRun, Date.now());
+    if (minutes > 0) setFocusSessions((list) => [...list, makeSession({ date: currentMockDate, minutes, planned: focusRun.minutes, questId: focusRun.questId })]);
+    setFocusView({ kind: 'stopped', minutes, questId: focusRun.questId, title: focusRun.title });
+  };
+  const focusQuest = (questId?: string) => quests.find((x) => x.id === questId && x.active);
+  const canFocusLog = (questId?: string, minimum = false) => {
+    const q = focusQuest(questId);
+    if (!q || isLoggedToday(q.id)) return false;
+    return minimum ? q.type !== 'milestone' : true;
+  };
+  const focusToday = focusMinutesOn(focusSessions, currentMockDate);
+
+
   // Mind. One per day: submitting replaces it, empty text clears it. Modelled as
   // a ledger entry so it persists and syncs like any other XP.
   const handleReflect = (text: string, stat: StatType) => {
@@ -2125,6 +2223,8 @@ export default function App() {
     setTriggerEvents([]);
     setTraitGoals([]);
     setCustomPaths([]);
+    setFocusSessions([]);
+    setFocusRun(null);
     setDeletedIds([]);
     // Persist the clean slate immediately: the length-guarded autosave won't
     // fire on an empty board, so without this the mockup would reload.
@@ -2142,6 +2242,7 @@ export default function App() {
           triggerEvents: [],
           traitGoals: [],
           customPaths: [],
+          focusSessions: [],
           deletedIds: [],
           liveClock: true,
           debuffLocalOnly,
@@ -2479,6 +2580,17 @@ export default function App() {
 
   // The day's tools (first-week journey, pacts, Dawn and Campfire rituals,
   // today's bounty): above the quests on phones, in the side column on PC.
+  // ▶ Focus on a quest row — only for quests that take a stretch of time.
+  const renderFocusButton = (q: Quest, done: boolean) => {
+    const mine = focusRun?.mode === 'focus' && focusRun.questId === q.id;
+    if (!mine && (done || !showsFocus(q))) return null;
+    return (
+      <div className="mb-1 sm:mb-0 sm:mr-1.5">
+        <FocusRowButton run={focusRun} questId={q.id} onClick={() => handleFocusClick(q)} />
+      </div>
+    );
+  };
+
   const questTools = (
     <>
       {hasCreatedCharacter && journey.show && (
@@ -2837,6 +2949,9 @@ export default function App() {
               </div>
             )}
 
+            {/* Focus timer while it runs, hidden — a candle chip next to Resist */}
+            {hasCreatedCharacter && focusRun && !focusView && <FocusChip run={focusRun} onOpen={() => setFocusView({ kind: 'run' })} />}
+
             {/* Resist on PC — in the bar, always one click away, never over content */}
             {hasCreatedCharacter && (
               <button
@@ -2853,7 +2968,7 @@ export default function App() {
 
             {/* Current Date Display */}
             <div
-              className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0"
+              className={`flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0 ${focusRun && !focusView ? 'lg:max-xl:hidden' : ''}`}
               title={formatDateLabel(currentMockDate)}
             >
               <Calendar className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
@@ -3080,6 +3195,17 @@ export default function App() {
                 </div>
 
               </div>
+
+              {/* Focus today — only once a block has been counted today */}
+              {focusToday > 0 && (
+                <div data-testid="focus-today" className="mt-2.5 flex items-center justify-between bg-[#1a1a2e] border border-[#d4af37]/15 rounded-md px-3 py-2">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <svg viewBox="0 0 12 14" className="h-4 w-3.5 shrink-0" aria-hidden="true"><path d="M6 0 C8 3 8 5 6 6 C4 5 4 3 6 0Z" fill="#f59e0b" /><rect x="3.5" y="7" width="5" height="7" rx="1" fill="#f3e5ab" /></svg>
+                    <span className="font-mono text-[16px] font-bold text-[#f3e5ab] tabular-nums">{formatMinutes(focusToday)}</span>
+                    <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider">focus today</span>
+                  </span>
+                </div>
+              )}
 
               {/* Cues resisted — only when the debuff module is in use */}
               {debuffs.length > 0 && (
@@ -3488,6 +3614,7 @@ export default function App() {
 
                           {/* Right: edit + delete actions — stacked on phones to give the text room */}
                           <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+                            {renderFocusButton(q, completedToday)}
                             <button
                               onClick={() => setEditingQuest(q)}
                               className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
@@ -3615,6 +3742,7 @@ export default function App() {
 
                           {/* Right: edit + delete actions — stacked on phones to give the text room */}
                           <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+                            {renderFocusButton(q, loggedToday)}
                             <button
                               onClick={() => setEditingQuest(q)}
                               className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
@@ -3716,6 +3844,7 @@ export default function App() {
 
                           {/* Right: edit + delete actions — stacked on phones to give the text room */}
                           <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+                            {renderFocusButton(q, cleared)}
                             <button
                               onClick={() => setEditingQuest(q)}
                               className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
@@ -3907,6 +4036,44 @@ export default function App() {
             onClose={() => { setIsForgeOpen(false); setEditingPath(null); }}
           />
         </Suspense>
+      )}
+
+      {hasCreatedCharacter && focusRun && !focusView && !resist && (
+        <FocusBar run={focusRun} onOpen={() => setFocusView({ kind: 'run' })} onTogglePause={() => setFocusRun((r) => (r ? (r.pausedLeft != null ? resumeRun(r, Date.now()) : pauseRun(r, Date.now())) : r))} />
+      )}
+      <FocusTitle run={focusRun} />
+      {focusView && (
+        <FocusPanel
+          view={focusView}
+          run={focusRun}
+          canLog={canFocusLog}
+          breakIdea={breakIdea(quests, isLoggedToday)}
+          onPick={handleFocusPick}
+          onTogglePause={() => setFocusRun((r) => (r ? (r.pausedLeft != null ? resumeRun(r, Date.now()) : pauseRun(r, Date.now())) : r))}
+          onStop={handleFocusStop}
+          onHide={() => setFocusView(null)}
+          onUrge={() => setResist({ shadowId: null })}
+          onLog={() => {
+            const q = focusView.kind === 'done' || focusView.kind === 'stopped' ? focusQuest(focusView.questId) : undefined;
+            if (q && canFocusLog(q.id)) handleToggleCheckCircle(q);
+            setFocusView((v) => (v && v.kind === 'done' ? { ...v, logged: true } : v));
+          }}
+          onLogMinimum={() => {
+            const q = focusView.kind === 'stopped' ? focusQuest(focusView.questId) : undefined;
+            if (q && canFocusLog(q.id, true)) handleLogMinimum(q);
+            setFocusView((v) => (v && v.kind === 'stopped' ? { ...v, logged: true } : v));
+          }}
+          onBreak={() => {
+            if (focusView.kind !== 'done') return;
+            setFocusRun(startRun({ mode: 'break', minutes: breakMinutes(focusView.block), block: focusView.block, questId: focusView.questId, title: focusView.title }, Date.now()));
+            setFocusView({ kind: 'run' });
+          }}
+          onNextBlock={() => {
+            if (focusView.kind !== 'done' && focusView.kind !== 'breakover') return;
+            startFocusBlock(focusView.questId, focusView.title, focusView.kind === 'done' ? focusLength(focusView.questId) : focusView.planned);
+          }}
+          onClose={() => setFocusView(null)}
+        />
       )}
 
       {hasCreatedCharacter && !resist && (

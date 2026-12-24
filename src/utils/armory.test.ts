@@ -90,7 +90,7 @@ describe('armory state', () => {
 
   it('survives save, migrate and cloud merge', () => {
     const armory = { equipped: { weapon: 'iron-broadsword' }, since: { weapon: TODAY } };
-    const fields = { userName: 'a', userClass: 'monk', armory, quests: [], ledger: [], frictionItems: [], debuffs: [], triggerEvents: [], traitGoals: [], customPaths: [], deletedIds: [], liveClock: true, debuffLocalOnly: false, currentMockDate: TODAY, hasCreatedCharacter: true };
+    const fields = { userName: 'a', userClass: 'monk', armory, quests: [], ledger: [], frictionItems: [], debuffs: [], triggerEvents: [], traitGoals: [], customPaths: [], focusSessions: [], deletedIds: [], liveClock: true, debuffLocalOnly: false, currentMockDate: TODAY, hasCreatedCharacter: true };
     expect(cleanArmory(migrate(JSON.parse(JSON.stringify(buildLocalSave(fields)))).armory)).toEqual(armory);
     const cloud = buildCloudSave(fields);
     expect(cloud.armory).toEqual(armory);

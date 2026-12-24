@@ -88,7 +88,7 @@ export function actionPoint(): { x: number; y: number } | null {
 // ---------------------------------------------------------
 // Sound — tiny Web Audio synth.
 // ---------------------------------------------------------
-export type Sfx = 'tick' | 'min' | 'undo' | 'streak' | 'mastery' | 'shield' | 'seal' | 'swipe';
+export type Sfx = 'tick' | 'min' | 'undo' | 'streak' | 'mastery' | 'shield' | 'seal' | 'swipe' | 'bell';
 
 let actx: AudioContext | null = null;
 function ensureAudio(): AudioContext | null {
@@ -151,6 +151,11 @@ export function playSfx(kind: Sfx): void {
       break;
     case 'swipe':
       tone(ctx, 1047, 0, 0.1, 'triangle', 0.04 * q);
+      break;
+    case 'bell':
+      // A soft two-note bell: the end of a focus block or break.
+      tone(ctx, 784, 0, 1.1, 'sine', 0.06 * q);
+      tone(ctx, 1175, 0.28, 1.3, 'sine', 0.045 * q);
       break;
   }
 }
