@@ -77,7 +77,7 @@ export function FocusTitle({ run }: { run: FocusRun | null }) {
   return null;
 }
 
-/** PC: the timer as a small candle chip in the top bar. */
+/** PC: the running timer as a card in the sidebar, under Resist. */
 export function FocusChip({ run, onOpen }: { run: FocusRun; onOpen: () => void }) {
   const now = useNow(running(run));
   const paused = run.pausedLeft != null;
@@ -86,14 +86,18 @@ export function FocusChip({ run, onOpen }: { run: FocusRun; onOpen: () => void }
       type="button"
       onClick={onOpen}
       data-testid="focus-chip"
-      title={`${run.mode === 'break' ? 'Break' : run.title}${paused ? ' · paused' : ''} · open the timer`}
+      title="Open the focus timer"
       aria-label={`Focus timer, ${formatClock(remainingMs(run, now))} left. Open it.`}
-      className={`hidden lg:flex items-center gap-1.5 rounded-full border px-3 py-1.5 font-mono text-[11px] font-bold tabular-nums tracking-wide transition-all cursor-pointer shrink-0 ${
-        paused ? 'border-white/15 text-slate-400 hover:text-slate-200' : run.mode === 'break' ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-200' : 'border-[#d4af37]/55 bg-[#d4af37]/10 text-[#f3e5ab] hover:bg-[#d4af37]/20'
+      className={`hidden lg:flex lg:order-4 mt-2 items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+        paused ? 'border-white/10 hover:border-white/20' : run.mode === 'break' ? 'border-emerald-400/35 bg-emerald-500/[0.06]' : 'border-[#d4af37]/30 bg-[#d4af37]/[0.06] hover:bg-[#d4af37]/10'
       }`}
     >
       <MiniCandle />
-      {formatClock(remainingMs(run, now))}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold text-slate-100">{paused ? 'Paused' : run.mode === 'break' ? 'Break' : 'Focus'}</span>
+        <span className="block truncate text-[12px] text-slate-500">{run.title}</span>
+      </span>
+      <span className={`font-sans text-[14px] font-semibold tabular-nums ${paused ? 'text-slate-400' : 'text-[#f0d77a]'}`}>{formatClock(remainingMs(run, now))}</span>
     </button>
   );
 }
