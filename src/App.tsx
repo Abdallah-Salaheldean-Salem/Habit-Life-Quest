@@ -351,6 +351,16 @@ export default function App() {
   const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   // Phone header: secondary actions live in a ⋯ menu; diagnostics opens as a sheet.
   const [isMoreOpen, setIsMoreOpen] = useState(false);
+  // Quest rows: the PC row whose details are open, and the phone details sheet.
+  // (Hooks stay up here, above the character-creation early return.)
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sheetId) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheetId]);
   const [isDiagOpen, setIsDiagOpen] = useState(false);
   // Phones list unlocked achievements and fold the locked ones behind a toggle (classic design).
   const [showLockedAch, setShowLockedAch] = useState(false);
@@ -2664,7 +2674,6 @@ export default function App() {
   // XP. Edit/delete show on hover; the cue, minimum and environment open in
   // place on click. Phones get renderPhoneRow + a details sheet (below).
   // ---------------------------------------------------------
-  const [openRow, setOpenRow] = useState<string | null>(null);
   const renderDeskRow = (q: Quest, o: { done: boolean; streak?: number; extra?: React.ReactNode; todayIsMin?: boolean }) => {
     const config = STATS[q.stat];
     const auto = q.type === 'milestone' ? null : getAutomaticity(q, ledger, currentMockDate);
@@ -2759,13 +2768,6 @@ export default function App() {
   // PHONE QUEST ROW — the same single line, still swipeable (right = done,
   // left = minimum). Tap the title for a sheet with every action and detail.
   // ---------------------------------------------------------
-  const [sheetId, setSheetId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!sheetId) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSheetId(null); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [sheetId]);
   const autoLabel = (auto: number) => {
     const st = getAutomaticityState(auto);
     return st === 'automatic' ? { text: 'Automatic', cls: 'bg-emerald-500/10 text-emerald-300' } : st === 'sticking' ? { text: `Sticking ${auto}`, cls: 'bg-amber-500/10 text-amber-300' } : { text: `Forming ${auto}`, cls: 'bg-white/[0.06] text-slate-400' };
