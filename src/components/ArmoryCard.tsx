@@ -197,7 +197,7 @@ export default function ArmoryCard({
           {SETS.map((st) => {
             const worn = st.items.filter((id) => Object.values(state.equipped).includes(id)).length;
             return (
-              <li key={st.id} className={`rounded-lg border px-2.5 py-1.5 ${set?.id === st.id ? 'border-[#d4af37]/50 bg-[#d4af37]/5' : 'border-white/5 bg-[#0d0d1c]'}`}>
+              <li key={st.id} className={`min-w-0 rounded-lg border px-2.5 py-1.5 ${set?.id === st.id ? 'border-[#d4af37]/50 bg-[#d4af37]/5' : 'border-white/5 bg-[#0d0d1c]'}`}>
                 <p className="flex justify-between text-xs"><span style={{ color: st.color }}>{st.name}</span><span className="font-mono text-[9px] text-slate-500">{worn}/3</span></p>
                 <p className="truncate text-[10px] text-slate-500">{st.items.map((id) => itemById(id)!.name).join(' · ')}</p>
               </li>
