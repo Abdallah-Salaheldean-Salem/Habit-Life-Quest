@@ -12,6 +12,8 @@ import {
   Shield,
   Scale,
   Play,
+  Calendar,
+  Palette,
   Heart,
   Flame,
   ShieldCheck,
@@ -57,6 +59,7 @@ import {
 } from 'lucide-react';
 
 import { Quest, LedgerEntry, UserClass, StatType, STATS, CLASSES, FrictionItem, Debuff, TriggerEvent, TraitGoal, CustomPath, TraitId, TraitCheckin, FocusSession } from './types';
+import Sigil from './components/Sigil';
 import RadarChart from './components/RadarChart';
 import Chronicle from './components/Chronicle';
 import TaskSkillTree from './components/TaskSkillTree';
@@ -280,6 +283,19 @@ export default function App() {
   const [mainTab, setMainTab] = useState<'quests' | 'character' | 'growth'>('character');
   // PC layout: the side column sticks while the main column scrolls.
   const isDesktop = useIsDesktop();
+  // Phones and tablets can keep the earlier ("classic") design. PC always
+  // uses the current one, so `classic` is only ever true below 1024px.
+  const LOOK_KEY = 'habitquest:look';
+  const [look, setLook] = useState<'new' | 'classic'>(() => {
+    try { return localStorage.getItem(LOOK_KEY) === 'classic' ? 'classic' : 'new'; } catch { return 'new'; }
+  });
+  const classic = look === 'classic' && !isDesktop;
+  useEffect(() => {
+    try { localStorage.setItem(LOOK_KEY, look); } catch { /* private mode: keep it for this visit */ }
+  }, [look]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('look-classic', classic);
+  }, [classic]);
   const isWide = useMediaQuery('(min-width: 1536px)');
   const sideRef = useRef<HTMLDivElement>(null);
   const sideTop = useStickyTop(sideRef, 28, isDesktop && mainTab !== 'growth');
@@ -336,7 +352,8 @@ export default function App() {
   // Phone header: secondary actions live in a ⋯ menu; diagnostics opens as a sheet.
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [isDiagOpen, setIsDiagOpen] = useState(false);
-  // Phones list unlocked achievements and fold the locked ones behind a toggle.
+  // Phones list unlocked achievements and fold the locked ones behind a toggle (classic design).
+  const [showLockedAch, setShowLockedAch] = useState(false);
   // PC badge grid: the badge being pointed at (or tapped), shown below the grid.
   const [achFocus, setAchFocus] = useState<string | null>(null);
   const [reminders, setReminders] = useState<ReminderSettings>(() => loadReminders());
@@ -934,6 +951,14 @@ export default function App() {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
+  /** Switch phones and tablets between the current and the earlier design. */
+  const switchLook = (next: 'new' | 'classic') => {
+    setLook(next);
+    setIsMoreOpen(false);
+    setSheetId(null);
+    window.scrollTo({ top: 0 });
+    showToast(next === 'classic' ? 'Classic design on. Switch back any time from the ⋯ menu.' : 'New design on. The classic one is under More.');
+  };
 
   // ---------------------------------------------------------
   // DYNAMIC DERIVATION ENGINE (No totals stored!)
@@ -1157,6 +1182,10 @@ export default function App() {
     .reduce((sum, e) => sum + e.xp, 0);
   
   const xpTrend = xpLast7Days - xpPrev7Days;
+
+  // Streak trend (classic phone ledger card)
+  const streak7DaysAgo = getAppWideStreak([...ledgerDates, ...shields.shieldedDates], getDaysAgoStr(currentMockDate, 7));
+  const streakTrend = appWideStreak - streak7DaysAgo;
 
   // Per-stat totals
   const getStatXp = (stat: StatType): number => {
@@ -2408,6 +2437,15 @@ export default function App() {
     });
   };
 
+  // Compact date for small screens so the header never overflows the viewport.
+  const formatShortDate = (dateStr: string) => {
+    const d = new Date(dateStr + 'T12:00:00');
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+    });
+  };
+
   if (!hasCreatedCharacter) {
     return (
       <div className="min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-12 antialiased selection:bg-[#d4af37]/30 selection:text-white flex flex-col justify-between">
@@ -2789,9 +2827,296 @@ export default function App() {
     );
   };
 
+  // ---------------------------------------------------------
+  // CLASSIC PHONE CARDS — the earlier phone design, kept for players who
+  // switch back to it (More → Classic design).
+  // ---------------------------------------------------------
+  const renderClassicDaily = (q: Quest, completedToday: boolean, streak: number, todayIsMin: boolean) => {
+    const config = STATS[q.stat];
+    const baseChanceXp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
+      return (
+        <SwipeRow key={q.id} disabled={completedToday} onComplete={() => handleToggleCheckCircle(q)} onMinimum={() => handleLogMinimum(q)}>
+        <div
+          className={`flex items-start sm:items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-lg border transition-all ${
+            completedToday
+              ? 'bg-[#0c0c1b]/85 border-white/5 opacity-65'
+              : 'bg-[#1a1a2e] hover:bg-[#1e1e36] border-white/5 hover:border-[#d4af37]/30'
+          }`}
+          style={{
+            borderLeftWidth: '4px',
+            borderLeftColor: config.color,
+          }}
+        >
+          {/* Left: complete (full) or log the minimum — ring shows streak + automaticity */}
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <div className="relative w-11 h-11 flex items-center justify-center">
+              {renderAutomaticityRings(q)}
+              <button
+                onClick={() => handleToggleCheckCircle(q)}
+                className="relative text-slate-500 hover:text-[#d4af37] transition-colors cursor-pointer"
+                title="Log a full completion"
+              >
+                {completedToday ? (
+                  <CheckCircle2 className={`w-5 h-5 ${justDone === q.id ? 'animate-pop' : ''}`} style={{ color: config.color }} />
+                ) : (
+                  <Circle className="w-5 h-5 hover:scale-105 transition-transform" style={{ color: config.color }} />
+                )}
+              </button>
+            </div>
+            {completedToday ? (
+              todayIsMin && <span className="font-mono text-[7px] uppercase tracking-wider text-[#d4af37]/60">min</span>
+            ) : (
+              <button
+                onClick={() => handleLogMinimum(q)}
+                className="font-mono text-[7px] uppercase tracking-wider text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
+                title={q.intention?.minVersion ? `Never zero: ${q.intention.minVersion} (40% XP, keeps streak)` : 'Log the minimum version — 40% XP, keeps the streak'}
+              >
+                min
+              </button>
+            )}
+          </div>
+
+          {/* Middle: Details */}
+          <div className="flex-1 min-w-0 text-left">
+            <h4
+              className={`font-sans text-xs font-semibold leading-snug ${
+                completedToday ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            >
+              {q.title}
+              {renderBountyBadge(q)}
+            </h4>
+            {q.description && (
+              <p className="font-sans text-[10px] text-slate-500 leading-snug mt-0.5">{q.description}</p>
+            )}
+            {renderIntention(q)}
+            {renderUnlockBar(q)}
+            {renderFrictionSection(q)}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 font-mono text-[9px] text-slate-500 uppercase">
+              {renderAutoState(q)}
+              <span className="font-bold" style={{ color: config.color }}>{config.name}</span>
+              <span className="meta-sep">{baseChanceXp} XP</span>
+              <span className="meta-sep">{q.difficulty}</span>
+              {streak > 0 && (
+                <>
+                  <span className={`meta-sep text-[#d4af37]/90 flex items-center gap-0.5 lowercase font-bold ${justDone === q.id ? 'animate-flare' : ''}`}>
+                    <Flame className="w-2.5 h-2.5" /> {streak} {streak === 1 ? 'day' : 'days'}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right: edit + delete actions — stacked on phones to give the text room */}
+          <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+            {renderFocusButton(q, completedToday)}
+            <button
+              onClick={() => setEditingQuest(q)}
+              className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
+              title="Edit Quest"
+            >
+              <Edit2 className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleDeleteQuest(q.id)}
+              className="p-1.5 text-slate-600 hover:text-rose-400 transition-colors cursor-pointer"
+              title="Abandon Quest"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        </SwipeRow>
+      );
+  };
+  const renderClassicWeekly = (q: Quest, loggedToday: boolean, satisfiedThisWeek: boolean, streak: number, currentWeekCount: number, todayIsMin: boolean) => {
+    const config = STATS[q.stat];
+    const baseChanceXp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
+      return (
+        <SwipeRow key={q.id} disabled={loggedToday} onComplete={() => handleToggleCheckCircle(q)} onMinimum={() => handleLogMinimum(q)}>
+        <div
+          className={`flex items-start sm:items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-lg border transition-all ${
+            satisfiedThisWeek
+              ? 'bg-[#0c0c1b]/85 border-white/5 opacity-65 font-light'
+              : 'bg-[#1a1a2e] hover:bg-[#1e1e36] border-white/5 hover:border-[#d4af37]/30'
+          }`}
+          style={{
+            borderLeftWidth: '4px',
+            borderLeftColor: config.color,
+          }}
+        >
+          {/* Left: complete (full) or log the minimum — ring shows streak + automaticity */}
+          <div className="flex flex-col items-center gap-1 shrink-0">
+            <div className="relative w-11 h-11 flex items-center justify-center">
+              {renderAutomaticityRings(q)}
+              <button
+                onClick={() => handleToggleCheckCircle(q)}
+                className="relative text-slate-500 hover:text-[#d4af37] transition-colors cursor-pointer"
+                title="Log a full completion"
+              >
+                {loggedToday ? (
+                  <CheckCircle2 className={`w-5 h-5 ${justDone === q.id ? 'animate-pop' : ''}`} style={{ color: config.color }} />
+                ) : satisfiedThisWeek ? (
+                  <CheckCircle2 className="w-5 h-5 opacity-50" style={{ color: config.color }} />
+                ) : (
+                  <Circle className="w-5 h-5 hover:scale-105 transition-transform" style={{ color: config.color }} />
+                )}
+              </button>
+            </div>
+            {loggedToday ? (
+              todayIsMin && <span className="font-mono text-[7px] uppercase tracking-wider text-[#d4af37]/60">min</span>
+            ) : (
+              <button
+                onClick={() => handleLogMinimum(q)}
+                className="font-mono text-[7px] uppercase tracking-wider text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
+                title={q.intention?.minVersion ? `Never zero: ${q.intention.minVersion} (40% XP, keeps streak)` : 'Log the minimum version — 40% XP, keeps the streak'}
+              >
+                min
+              </button>
+            )}
+          </div>
+
+          {/* Middle: Info */}
+          <div className="flex-1 min-w-0 text-left">
+            <h4
+              className={`font-sans text-xs font-semibold leading-snug ${
+                satisfiedThisWeek ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            >
+              {q.title}
+              {renderBountyBadge(q)}
+            </h4>
+            {q.description && (
+              <p className="font-sans text-[10px] text-slate-500 leading-snug mt-0.5">{q.description}</p>
+            )}
+            {renderIntention(q)}
+            {renderUnlockBar(q)}
+            {renderFrictionSection(q)}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 font-mono text-[9px] text-slate-500 uppercase">
+              {renderAutoState(q)}
+              <span className="font-bold" style={{ color: config.color }}>{config.name}</span>
+              <span className="meta-sep">{baseChanceXp} XP</span>
+              <span className="meta-sep">{q.difficulty}</span>
+              <span className={`meta-sep ${currentWeekCount >= q.target ? 'text-emerald-400 font-bold' : 'text-slate-400'}`}>
+                {currentWeekCount} of {q.target} this week
+              </span>
+              {streak > 0 && (
+                <>
+                  <span className={`meta-sep text-[#d4af37]/90 flex items-center gap-0.5 lowercase font-bold ${justDone === q.id ? 'animate-flare' : ''}`}>
+                    <Flame className="w-2.5 h-2.5" /> {streak} {streak === 1 ? 'week' : 'weeks'}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right: edit + delete actions — stacked on phones to give the text room */}
+          <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+            {renderFocusButton(q, loggedToday)}
+            <button
+              onClick={() => setEditingQuest(q)}
+              className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
+              title="Edit Quest"
+            >
+              <Edit2 className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleDeleteQuest(q.id)}
+              className="p-1.5 text-slate-600 hover:text-rose-400 transition-colors cursor-pointer"
+              title="Abandon Quest"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        </SwipeRow>
+      );
+  };
+  const renderClassicMilestone = (q: Quest, cleared: boolean) => {
+    const config = STATS[q.stat];
+    const baseChanceXp = calculateQuestXp(q.difficulty, q.type, q.stat, userClass);
+      return (
+        <SwipeRow key={q.id} disabled={cleared} onComplete={() => handleToggleCheckCircle(q)}>
+        <div
+          className={`flex items-start sm:items-center gap-3 sm:gap-4 p-3 sm:p-4 rounded-lg border transition-all ${
+            cleared
+              ? 'bg-[#0c0c1b]/85 border-white/5 opacity-65 font-light'
+              : 'bg-[#1a1a2e] hover:bg-[#1e1e36] border-white/5 hover:border-[#d4af37]/30'
+          }`}
+          style={{
+            borderLeftWidth: '4px',
+            borderLeftColor: config.color,
+          }}
+        >
+          {/* Left check box toggles clearance */}
+          <button
+            onClick={() => handleToggleCheckCircle(q)}
+            className="text-slate-500 hover:text-[#d4af37] transition-colors cursor-pointer"
+          >
+            {cleared ? (
+              <CheckCircle2 className={`w-5.5 h-5.5 ${justDone === q.id ? 'animate-pop' : ''}`} style={{ color: config.color }} />
+            ) : (
+              <Circle className="w-5.5 h-5.5 hover:scale-105 transition-transform" style={{ color: config.color }} />
+            )}
+          </button>
+
+          {/* Middle: details */}
+          <div className="flex-1 min-w-0 text-left">
+            <h4
+              className={`font-sans text-xs font-semibold leading-snug ${
+                cleared ? 'text-slate-400 line-through' : 'text-slate-100'
+              }`}
+            >
+              {q.title}
+              {renderBountyBadge(q)}
+            </h4>
+            {q.description && (
+              <p className="font-sans text-[10px] text-slate-500 leading-snug mt-0.5">{q.description}</p>
+            )}
+            {renderIntention(q)}
+            {renderUnlockBar(q)}
+            {renderFrictionSection(q)}
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 font-mono text-[9px] text-slate-500 uppercase">
+              {renderAutoState(q)}
+              <span className="font-bold" style={{ color: config.color }}>{config.name}</span>
+              <span className="meta-sep">{baseChanceXp} XP</span>
+              <span className="meta-sep">{q.difficulty}</span>
+              {cleared && (
+                <>
+                  <span className="meta-sep text-[#d4af37]/80 font-bold lowercase">
+                    ◆ cleared
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Right: edit + delete actions — stacked on phones to give the text room */}
+          <div className="flex flex-col sm:flex-row items-center -mr-1 sm:mr-0 shrink-0">
+            {renderFocusButton(q, cleared)}
+            <button
+              onClick={() => setEditingQuest(q)}
+              className="p-1.5 text-slate-600 hover:text-[#d4af37] transition-colors cursor-pointer"
+              title="Edit Quest"
+            >
+              <Edit2 className="w-4 h-4" />
+            </button>
+            <button
+              onClick={() => handleDeleteQuest(q.id)}
+              className="p-1.5 text-slate-600 hover:text-rose-400 transition-colors cursor-pointer"
+              title="Abandon Quest"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+        </SwipeRow>
+      );
+  };
+
   const renderQuestSheet = () => {
     const q = sheetId ? quests.find((x) => x.id === sheetId) : null;
-    if (!q || isDesktop) return null;
+    if (!q || isDesktop || classic) return null;
     const config = STATS[q.stat];
     const done = q.type === 'milestone' ? isMilestoneSatisfied(q.id) : isLoggedToday(q.id);
     const auto = q.type === 'milestone' ? null : getAutomaticity(q, ledger, currentMockDate);
@@ -2921,7 +3246,7 @@ export default function App() {
   );
 
   return (
-    <div className="pc-ui min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[248px] antialiased selection:bg-[#d4af37]/30 selection:text-white">
+    <div className={`${classic ? '' : 'pc-ui '}min-h-screen bg-[#050510] text-[#e0e0e0] font-sans pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-28 lg:pl-[248px] antialiased selection:bg-[#d4af37]/30 selection:text-white`}>
       
       {/* Toast Alert popups */}
       {toastMessage && (
@@ -2958,12 +3283,12 @@ export default function App() {
       )}
 
       {/* HEADER BAR */}
-      <header className="border-b border-white/[0.07] bg-[#0a0a13]/90 backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:bg-[#0d0d18] lg:backdrop-blur-none lg:pt-0">
-        <div className="relative max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 h-14 flex items-center justify-between gap-2 lg:h-full lg:max-w-none lg:mx-0 lg:flex-col lg:items-stretch lg:justify-start lg:gap-0 lg:px-3.5 lg:pt-5 lg:pb-4">
+      <header className={`${classic ? 'border-b border-[#d4af37]/30 bg-[#15152a]/90' : 'border-b border-white/[0.07] bg-[#0a0a13]/90'} backdrop-blur-md sticky top-0 z-30 pt-[env(safe-area-inset-top)] lg:fixed lg:inset-y-0 lg:left-0 lg:w-[248px] lg:border-b-0 lg:border-r lg:border-white/[0.07] lg:bg-[#0d0d18] lg:backdrop-blur-none lg:pt-0`}>
+        <div className={`relative max-w-7xl 2xl:max-w-[1500px] mx-auto px-4 h-14 ${classic ? 'sm:h-16' : ''} flex items-center justify-between gap-2 lg:h-full lg:max-w-none lg:mx-0 lg:flex-col lg:items-stretch lg:justify-start lg:gap-0 lg:px-3.5 lg:pt-5 lg:pb-4`}>
           
           {/* Logo */}
           <div className="flex items-center gap-2 min-w-0 lg:order-1 lg:gap-2.5 lg:px-2 lg:pb-6">
-            <img src="/logo-192.png" alt="Habit Quest Logo" className="w-7 h-7 lg:w-8 lg:h-8 shrink-0 object-contain rounded-md drop-shadow-md glow-active" onError={(e) => {
+            <img src="/logo-192.png" alt="Habit Quest Logo" className={`w-7 h-7 ${classic ? 'sm:w-8 sm:h-8' : 'lg:w-8 lg:h-8'} shrink-0 object-contain rounded-md drop-shadow-md glow-active`} onError={(e) => {
               // Fallback to the CSS sigil if image is missing
               e.currentTarget.style.display = 'none';
               if (e.currentTarget.nextElementSibling) {
@@ -2971,9 +3296,15 @@ export default function App() {
               }
             }} />
             <div className="w-3.5 h-3.5 bg-gradient-to-r from-[#d4af37] to-[#aa7c11] rounded-sm rotate-45 border border-[#d4af37]/30 shadow-md glow-active hidden" />
+            {classic ? (
+            <h1 className="max-[359px]:sr-only font-serif text-[15px] sm:text-lg font-bold tracking-[0.1em] sm:tracking-[0.25em] text-[#d4af37] uppercase select-none cursor-default whitespace-nowrap">
+              HABITQUEST
+            </h1>
+            ) : (
             <h1 className="max-[319px]:sr-only font-serif text-[17px] lg:text-lg font-semibold tracking-[0.01em] lg:tracking-[0.045em] text-[#f0d77a] select-none cursor-default whitespace-nowrap">
               Habit Quest
             </h1>
+            )}
           </div>
 
           {/* Primary navigation on PC — in the bar, so it stays in view. */}
@@ -3007,7 +3338,7 @@ export default function App() {
             {/* PWA Install */}
             <button
               onClick={handleInstallApp}
-              className="hidden lg:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5"
+              className={`${classic ? 'hidden sm:block' : 'hidden lg:block'} p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5`}
               title="Install App"
             >
               <Download className="w-4 h-4" />
@@ -3016,7 +3347,7 @@ export default function App() {
             {/* Reminders */}
             <button
               onClick={() => setIsRemindersOpen(true)}
-              className={`hidden lg:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
+              className={`${classic ? 'hidden sm:block' : 'hidden lg:block'} p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 reminders.enabled
                   ? 'border-[#d4af37]/40 text-[#d4af37]'
                   : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
@@ -3031,7 +3362,7 @@ export default function App() {
             <button
               onClick={() => updateFeel({ sound: !feel.sound })}
               aria-pressed={feel.sound}
-              className={`hidden lg:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
+              className={`${classic ? 'hidden sm:block' : 'hidden lg:block'} p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 feel.sound ? 'border-[#d4af37]/40 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
               }`}
               title={feel.sound ? 'Sound on' : 'Sound off'}
@@ -3041,7 +3372,7 @@ export default function App() {
             <button
               onClick={() => updateFeel({ calm: !feel.calm })}
               aria-pressed={feel.calm}
-              className={`hidden lg:block p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
+              className={`${classic ? 'hidden sm:block' : 'hidden lg:block'} p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5 ${
                 feel.calm ? 'border-[#d4af37]/40 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37]'
               }`}
               title={feel.calm ? 'Calm mode on — fewer effects' : 'Calm mode off'}
@@ -3052,7 +3383,7 @@ export default function App() {
             {/* Replay the walk-through */}
             <button
               onClick={startTour}
-              className="hidden lg:block p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5"
+              className={`${classic ? 'hidden sm:block' : 'hidden lg:block'} p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer lg:p-2 lg:rounded-lg lg:border-0 lg:bg-transparent lg:hover:bg-white/5`}
               title="App tour"
               aria-label="App tour"
             >
@@ -3062,11 +3393,21 @@ export default function App() {
             {/* Theme Toggle */}
             <button
               onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-              className="hidden p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+              className={`${classic ? 'hidden sm:block lg:hidden' : 'hidden'} p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer`}
               title="Toggle Theme"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
+            {classic && (
+              <button
+                onClick={() => switchLook('new')}
+                className="hidden sm:block lg:hidden p-1.5 rounded-full border border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-[#d4af37] transition-all cursor-pointer"
+                title="Switch to the new design"
+                aria-label="Switch to the new design"
+              >
+                <Palette className="w-4 h-4" />
+              </button>
+            )}
             </div>
 
             {/* Sync trigger button */}
@@ -3079,14 +3420,21 @@ export default function App() {
               data-tour="sync"
               title={syncEmail ? `Sync active — ${syncEmail}` : 'Cloud sync'}
               aria-label={syncEmail ? 'Sync active' : 'Cloud sync'}
-              className={`ml-auto flex items-center gap-2 px-3 py-1.5 rounded-full border text-[12.5px] lg:text-[12px] font-medium lg:font-semibold lg:tracking-[0.045em] lg:tabular-nums cursor-pointer transition-all shrink-0 lg:ml-0 lg:order-7 lg:mt-3 lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2 lg:hover:bg-white/5 ${
+              className={`${classic ? 'flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 rounded-full border text-[10px] font-mono uppercase tracking-wider cursor-pointer transition-all shrink-0 lg:order-7 lg:mt-3 lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2 lg:normal-case lg:tracking-normal lg:font-sans lg:text-[12.5px] lg:hover:bg-white/5' : 'ml-auto flex items-center gap-2 px-3 py-1.5 rounded-full border text-[12.5px] lg:text-[12px] font-medium lg:font-semibold lg:tracking-[0.045em] lg:tabular-nums cursor-pointer transition-all shrink-0 lg:ml-0 lg:order-7 lg:mt-3 lg:rounded-lg lg:border-0 lg:bg-transparent lg:px-2 lg:hover:bg-white/5'} ${
                 syncEmail
                   ? 'border-emerald-500/30 bg-emerald-500/5 text-emerald-400'
                   : 'border-white/10 bg-[#1a1a2e]/50 text-[#e0e0e0]/70 hover:border-[#d4af37]/40 hover:text-white'
               }`}
             >
               <div className={`w-1.5 h-1.5 rounded-full ${syncEmail ? 'bg-emerald-500 animate-pulse' : 'bg-slate-600'}`} />
-              <span>{syncEmail ? 'Sync on' : 'Not synced'}</span>
+              {classic ? (
+                <>
+                  <Cloud className="w-3.5 h-3.5 sm:hidden" aria-hidden />
+                  <span className="hidden sm:inline">{syncEmail ? 'SYNC ACTIVE' : 'SYNC'}</span>
+                </>
+              ) : (
+                <span>{syncEmail ? 'Sync on' : 'Not synced'}</span>
+              )}
               {!syncEmail && <span className="hidden lg:inline ml-auto font-medium text-[#d4af37]">Turn on sync</span>}
             </button>
 
@@ -3285,6 +3633,60 @@ export default function App() {
             )}
 
 
+            {classic && (
+              <>
+            {/* Current Date Display */}
+            <div
+              className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 border border-white/5 bg-[#1a1a2e] rounded-md font-mono text-[10px] text-[#e0e0e0] cursor-default select-none uppercase tracking-wider shrink-0 lg:hidden"
+              title={formatDateLabel(currentMockDate)}
+            >
+              <Calendar className="w-3.5 h-3.5 text-[#d4af37] shrink-0" />
+              <span className="hidden sm:inline lg:hidden xl:inline">{formatDateLabel(currentMockDate)}</span>
+              <span className="sm:hidden lg:inline xl:hidden whitespace-nowrap">{formatShortDate(currentMockDate)}</span>
+            </div>
+
+            {/* ⋯ More — phones only: install, reminders, theme, diagnostics */}
+            <button
+              onClick={() => { setIsMoreOpen((o) => !o); setIsSyncOpen(false); }}
+              className={`sm:hidden p-1.5 rounded-full border bg-[#1a1a2e]/50 transition-all cursor-pointer ${
+                isMoreOpen ? 'border-[#d4af37]/50 text-[#d4af37]' : 'border-white/10 text-[#e0e0e0]/70'
+              }`}
+              title="More"
+              data-tour="reminders"
+              aria-label="More options"
+              aria-expanded={isMoreOpen}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+            {isMoreOpen && (
+              <>
+                <div className="sm:hidden fixed inset-0 z-30" onClick={() => setIsMoreOpen(false)} aria-hidden />
+                <div className="sm:hidden absolute top-full mt-2 right-3 w-56 bg-[#15152a] border border-[#d4af37]/30 rounded-xl shadow-2xl z-40 overflow-hidden animate-fade-in" role="menu">
+                  {[
+                    { icon: Download, label: 'Install app', onClick: handleInstallApp },
+                    { icon: Bell, label: reminders.enabled ? 'Reminders · on' : 'Reminders', onClick: () => setIsRemindersOpen(true), active: reminders.enabled },
+                    { icon: theme === 'dark' ? Sun : Moon, label: theme === 'dark' ? 'Light theme' : 'Dark theme', onClick: () => setTheme(theme === 'dark' ? 'light' : 'dark') },
+                    { icon: feel.sound ? Volume2 : VolumeX, label: feel.sound ? 'Sound · on' : 'Sound · off', onClick: () => updateFeel({ sound: !feel.sound }), active: feel.sound },
+                    { icon: Leaf, label: feel.calm ? 'Calm mode · on' : 'Calm mode · off', onClick: () => updateFeel({ calm: !feel.calm }), active: feel.calm },
+                    { icon: Compass, label: 'App tour', onClick: startTour },
+                    { icon: FlaskConical, label: 'Diagnostics', onClick: () => setIsDiagOpen(true) },
+                    { icon: Palette, label: 'New design', onClick: () => switchLook('new') },
+                  ].map(({ icon: Icon, label, onClick, active }) => (
+                    <button
+                      key={label}
+                      role="menuitem"
+                      onClick={() => { setIsMoreOpen(false); onClick(); }}
+                      className="w-full flex items-center gap-3 px-4 py-3 text-left font-sans text-sm text-slate-200 hover:bg-white/5 active:bg-white/10 border-b border-white/5 last:border-b-0 cursor-pointer"
+                    >
+                      <Icon className={`w-4 h-4 ${active ? 'text-[#d4af37]' : 'text-slate-400'}`} />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -3293,7 +3695,7 @@ export default function App() {
       <main className="max-w-7xl 2xl:max-w-[1500px] mx-auto px-3 sm:px-4 mt-4 sm:mt-6 lg:mt-8 lg:px-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Page header: what this tab is about, at a glance (phone and PC) */}
-          {hasCreatedCharacter && (
+          {hasCreatedCharacter && !classic && (
             // Kept mounted on Character (hidden) so the app tour can count its step.
             <div className={mainTab === 'character' ? 'hidden' : 'contents'}>
             <div data-testid="page-head" className="order-first lg:col-span-12">
@@ -3353,7 +3755,7 @@ export default function App() {
           )}
 
           {/* Character banner: the hero, who you are, and your ranks (phone and PC) */}
-          {hasCreatedCharacter && (
+          {hasCreatedCharacter && !classic && (
             <div className={mainTab === 'character' ? 'contents' : 'hidden'}>
             <div data-testid="hero-banner" className="order-first lg:col-span-12 relative grid grid-cols-[108px_minmax(0,1fr)] lg:grid-cols-[150px_minmax(0,1fr)] xl:grid-cols-[200px_minmax(0,1fr)_minmax(300px,380px)] items-center gap-x-3 gap-y-4 lg:gap-x-8 lg:gap-y-5 overflow-hidden rounded-[18px] lg:rounded-2xl border border-[#d4af37]/20 py-3.5 pl-2 pr-4 lg:px-7 lg:py-5 bg-[radial-gradient(260px_220px_at_18%_30%,rgba(59,110,220,0.18),transparent_70%)] lg:bg-[radial-gradient(600px_260px_at_12%_40%,rgba(59,110,220,0.16),transparent_70%),radial-gradient(500px_200px_at_90%_0%,rgba(212,175,55,0.07),transparent_70%)] bg-[#12121e]">
               <ClassHero cls={userClass} look={heroLook} tiers={legendTiers} fire={heroFire} gear={heroGear} aura={heroAura} idle className="lg:row-span-2 xl:row-span-1 mx-auto -my-2 lg:-my-3 w-[108px] lg:w-[140px] xl:w-[170px] aspect-[2/3]" title="Your hero" />
@@ -3407,6 +3809,196 @@ export default function App() {
             className={`contents ${mainTab === 'quests' ? 'lg:order-2' : 'lg:order-1'} ${mainTab === 'growth' ? 'lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start lg:col-span-12' : 'lg:block lg:space-y-6 lg:col-span-4 lg:sticky lg:self-start'}`}
           >
 
+            {/* CHARACTER CARD — classic phone design */}
+            <div id="character-panel" className={`order-1 lg:order-none lg:hidden ${classic ? '' : 'hidden'} bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative overflow-hidden ${show('character')}`}>
+              <div className="flex justify-between items-center mb-4">
+                <span className="font-mono text-[10px] text-slate-500 uppercase tracking-widest">
+                  CHARACTER
+                </span>
+                
+                <div className="flex items-center gap-1">
+                  <ClassHero cls={userClass} look={heroLook} tiers={legendTiers} bust backdrop={false} className="w-6 h-6 rounded-full bg-[#0c0c1b] border border-[#d4af37]/40" />
+                  <span className="font-mono text-[10px] text-[#d4af37] font-semibold uppercase tracking-wider">
+                    {CLASSES[userClass].name}
+                  </span>
+                  {!isEditingCharacter && (
+                    <button
+                      onClick={() => {
+                        setEditName(userName);
+                        setEditClass(userClass);
+                        setEditLook(heroLook);
+                        setIsEditingCharacter(true);
+                      }}
+                      className="p-1 text-slate-500 hover:text-[#d4af37] transition-colors cursor-pointer"
+                      title="Edit Profile"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Character display mode */}
+              <>
+                {/* The dynamic engraved Sigil SVG */}
+                <Sigil userClass={userClass} statXps={statXps} level={levelProgress.level} />
+
+                <div className="text-center mt-3 mb-5">
+                  <h2 className="font-serif text-2xl font-bold text-[#d4af37] uppercase tracking-wide">
+                    {userName}
+                  </h2>
+                  <span className="font-mono text-[10px] text-[#d4af37]/80 uppercase tracking-widest block mt-0.5 font-bold">
+                    {characterTitle}
+                  </span>
+                </div>
+
+                {/* Level Progress Bar */}
+                <div className="space-y-1.5 pt-2 border-t border-white/5">
+                  <div className="flex justify-between items-center font-mono text-[10px]">
+                    <span className="text-slate-300 font-bold">Level {levelProgress.level}</span>
+                    <span className="text-slate-500">
+                      <span className="text-[#d4af37] font-semibold">{levelProgress.currentXp}</span> / {levelProgress.nextLevelCost} XP
+                    </span>
+                  </div>
+                  <div className="w-full bg-[#1a1a2e] h-2 rounded overflow-hidden border border-white/5 shadow-inner">
+                    <motion.div
+                      className="h-full bg-gradient-to-r from-[#aa7c11] to-[#d4af37] rounded-r-sm shadow-[0_0_8px_rgba(212,175,55,0.8)]"
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.min(100, (levelProgress.currentXp / levelProgress.nextLevelCost) * 100)}%` }}
+                      transition={{ type: "spring", bounce: 0.25, duration: 0.8 }}
+                    />
+                  </div>
+                </div>
+
+                {/* Stat-specific ranks progress section */}
+                <div className="space-y-3 pt-5 mt-5 border-t border-white/5">
+                  {(Object.keys(STATS) as StatType[]).map((s) => {
+                    const config = STATS[s];
+                    const rank = statRanks[s];
+                    const rankProgress = getStatRankProgress(s);
+                    return (
+                      <div key={s} className="space-y-1">
+                        <div className="flex justify-between items-center text-[10px] font-mono">
+                          <span className="text-slate-400 capitalize font-medium">{config.name}</span>
+                          <span className={`${config.textClass} font-bold`}>Rank {rank}</span>
+                        </div>
+                        {/* Mini Stat Rank Progress Bar */}
+                        <div className="w-full bg-[#1a1a2e] h-1.5 rounded overflow-hidden border border-white/5 relative">
+                          <motion.div
+                            className="h-full rounded-r-sm"
+                            initial={{ width: 0 }}
+                            animate={{ width: `${rankProgress.percentage}%` }}
+                            transition={{ type: "spring", bounce: 0.2, duration: 0.8 }}
+                            style={{
+                              backgroundColor: config.color,
+                            }}
+                          />
+                        </div>
+                        {/* Progress text on hover / detail */}
+                        <div className="flex justify-between text-[8px] font-mono text-slate-600 uppercase tracking-wider">
+                          <span>{config.covers}</span>
+                          <span>{statXps[s]} XP total</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            </div>
+
+            {/* LEDGER CARD — classic phone design */}
+            <div id="ledger-stats-panel" className={`order-4 lg:order-none lg:hidden ${classic ? '' : 'hidden'} bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-5 shadow-[0_0_15px_rgba(212,175,55,0.05)] ${show('quests')}`}>
+              <h3 className="font-mono text-[10px] text-slate-500 uppercase tracking-widest mb-4">
+                LEDGER
+              </h3>
+              
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                
+                {/* Total XP */}
+                <div className="bg-[#1a1a2e] border border-white/5 rounded-md p-3 relative group">
+                  <div className="flex items-center justify-center gap-1">
+                    <span className="font-mono text-[22px] font-bold text-[#d4af37] block">
+                      {totalXp}
+                    </span>
+                    {xpTrend !== 0 && (
+                      <span className={`text-[10px] font-bold flex items-center ${xpTrend > 0 ? 'text-emerald-400' : 'text-rose-400'}`} title={`XP gain this week vs last week (${xpTrend > 0 ? '+' : ''}${xpTrend})`}>
+                        {xpTrend > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider block mt-0.5">
+                    TOTAL XP
+                  </span>
+                </div>
+
+                {/* Cleared Count */}
+                <div className="bg-[#1a1a2e] border border-white/5 rounded-md p-3">
+                  <span className="font-mono text-[22px] font-bold text-slate-200 block">
+                    {totalCleared}
+                  </span>
+                  <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider block mt-0.5">
+                    CLEARED
+                  </span>
+                </div>
+
+                {/* Day Streak */}
+                <div className="bg-[#1a1a2e] border border-white/5 rounded-md p-3 relative group">
+                  <div className="flex items-center justify-center gap-1">
+                    <span className="font-mono text-[22px] font-bold text-[#d4af37] block">
+                      {appWideStreak}
+                    </span>
+                    <Flame className={`w-4 h-4 text-[#d4af37] ${appWideStreak > 0 ? 'animate-pulse' : 'opacity-30'}`} />
+                    {shields.bank > 0 && (
+                      <span
+                        className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-sky-300"
+                        title={`${shields.bank} streak shield${shields.bank > 1 ? 's' : ''} ready — a missed day uses one automatically`}
+                        aria-label={`${shields.bank} streak shield${shields.bank > 1 ? 's' : ''} ready`}
+                      >
+                        <Shield className="w-3 h-3" />
+                        {shields.bank}
+                      </span>
+                    )}
+                    {streakTrend !== 0 && (
+                      <span className={`text-[10px] font-bold flex items-center ${streakTrend > 0 ? 'text-emerald-400' : 'text-rose-400'}`} title={`Streak compared to 7 days ago (${streakTrend > 0 ? '+' : ''}${streakTrend})`}>
+                        {streakTrend > 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider block mt-0.5">
+                    DAY STREAK
+                  </span>
+                </div>
+
+              </div>
+
+              {/* Focus today — only once a block has been counted today */}
+              {focusToday > 0 && (
+                <div data-testid="focus-today" className="mt-2.5 flex items-center justify-between bg-[#1a1a2e] border border-[#d4af37]/15 rounded-md px-3 py-2">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <svg viewBox="0 0 12 14" className="h-4 w-3.5 shrink-0" aria-hidden="true"><path d="M6 0 C8 3 8 5 6 6 C4 5 4 3 6 0Z" fill="#f59e0b" /><rect x="3.5" y="7" width="5" height="7" rx="1" fill="#f3e5ab" /></svg>
+                    <span className="font-mono text-[16px] font-bold text-[#f3e5ab] tabular-nums">{formatMinutes(focusToday)}</span>
+                    <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider">focus today</span>
+                  </span>
+                </div>
+              )}
+
+              {/* Cues resisted — only when the debuff module is in use */}
+              {debuffs.length > 0 && (
+                <div className="mt-2.5 flex items-center justify-between bg-[#1a1a2e] border border-emerald-500/15 rounded-md px-3 py-2">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span className="font-mono text-[16px] font-bold text-emerald-400 tabular-nums">{cuesResistedToday}</span>
+                    <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider">cues resisted today</span>
+                  </span>
+                  {resistStreak > 0 && (
+                    <span className="flex items-center gap-1 font-mono text-[10px] text-[#d4af37] shrink-0" title={`${resistStreak}-day resist streak`}>
+                      <Flame className="w-3.5 h-3.5" /> {resistStreak}d
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* PC: the day's tools sit beside the quest list */}
             {isDesktop && mainTab === 'quests' && (
               <div data-testid="quest-side-tools" className="[&>*:last-child]:mb-0">{questTools}</div>
@@ -3429,8 +4021,55 @@ export default function App() {
                 />
               </div>
 
+              {/* Classic phones: a list (locked ones folded away) */}
+              {classic && (
+              <div className="space-y-2.5">
+                {achievementStates.map(({ ach, isUnlocked }) => {
+
+                  return (
+                    <div
+                      key={ach.id}
+                      className={`relative items-center gap-3 p-2 rounded border group ${
+                        isUnlocked ? 'flex bg-[#1a1a2e]/60 border-white/5' : `${showLockedAch ? 'flex' : 'hidden'} bg-[#0c0c1b]/40 border-white/[0.03]`
+                      }`}
+                    >
+                      {/* Roman Numeral / Custom Icon Circle */}
+                      <div
+                        className={`w-7 h-7 rounded-full border flex items-center justify-center font-mono text-[9px] font-bold shadow-md transition-all ${
+                          isUnlocked
+                            ? 'border-[#d4af37]/50 bg-[#d4af37]/10 text-[#d4af37]'
+                            : 'border-white/5 bg-[#050510]/50 text-slate-600'
+                        }`}
+                      >
+                        {isUnlocked ? ach.numIcon || 'I' : <Lock className="w-3 h-3" aria-label="Locked" />}
+                      </div>
+
+                      {/* Title & Criteria */}
+                      <div className="flex-1 text-left">
+                        <h4
+                          className={`font-sans text-[11px] font-semibold transition-colors duration-200 ${
+                            isUnlocked ? 'text-slate-200' : 'text-slate-500'
+                          }`}
+                        >
+                          {ach.title}
+                        </h4>
+                        <p className={`font-sans text-[9px] leading-normal ${isUnlocked ? 'text-slate-500' : 'text-slate-600'}`}>
+                          {ach.description}
+                        </p>
+                      </div>
+
+                      {/* Unlocked lock/checkmark marker */}
+                      {isUnlocked && (
+                        <div className="w-2 h-2 rounded-full bg-[#d4af37] shadow-[0_0_8px_rgba(212,175,55,0.8)]" />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              )}
+
               {/* A badge grid; point at, tap or click a badge for its name and goal */}
-              {(() => {
+              {!classic && (() => {
                 const focus = achievementStates.find((a) => a.ach.id === achFocus);
                 return (
                   <div data-testid="achievement-badges">
@@ -3470,6 +4109,15 @@ export default function App() {
                   </div>
                 );
               })()}
+              {classic && unlockedAchievementsCount < ACHIEVEMENTS.length && (
+                <button
+                  type="button"
+                  onClick={() => setShowLockedAch((v) => !v)}
+                  className="mt-3 w-full border border-white/5 hover:border-[#d4af37]/30 rounded-lg py-2.5 font-mono text-[9px] uppercase tracking-wider text-slate-400 hover:text-[#d4af37] transition-colors cursor-pointer"
+                >
+                  {showLockedAch ? 'Hide locked' : `Show ${ACHIEVEMENTS.length - unlockedAchievementsCount} locked`}
+                </button>
+              )}
             </div>
 
             {/* DEBUFFS PANEL — addiction interruption */}
@@ -3517,9 +4165,9 @@ export default function App() {
           <div className={`${mainTab === 'growth' ? 'hidden' : 'contents lg:block'} ${mainTab === 'quests' ? 'lg:order-1' : 'lg:order-2'} lg:col-span-8 lg:space-y-6`}>
 
             {/* QUEST LOG CARD */}
-            <div id="quest-log-card" className={`${dayPhase === 'day' ? 'order-3' : 'order-first'} lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-6 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative max-lg:!border-0 max-lg:!bg-transparent max-lg:!p-0 max-lg:!shadow-none ${show('quests')}`}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-5 sm:mb-6 border-b border-white/5 pb-3 max-lg:!mb-3 max-lg:!border-0 max-lg:!pb-0">
-                <div className="hidden lg:block min-w-0">
+            <div id="quest-log-card" className={`${dayPhase === 'day' ? 'order-3' : 'order-first'} lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-6 shadow-[0_0_15px_rgba(212,175,55,0.05)] relative ${classic ? '' : 'max-lg:!border-0 max-lg:!bg-transparent max-lg:!p-0 max-lg:!shadow-none'} ${show('quests')}`}>
+              <div className={`flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-center mb-5 sm:mb-6 border-b border-white/5 pb-3 ${classic ? '' : 'max-lg:!mb-3 max-lg:!border-0 max-lg:!pb-0'}`}>
+                <div className={classic ? 'min-w-0' : 'hidden lg:block min-w-0'}>
                   <h2 className="font-serif text-base sm:text-lg font-bold text-[#d4af37] uppercase tracking-widest whitespace-nowrap lg:normal-case lg:tracking-normal lg:font-semibold lg:text-slate-100">
                     <span className="lg:hidden">{questViewMode === 'list' ? 'QUEST LOG' : questViewMode === 'paths' ? 'MY PATHS' : 'TASK SKILL TREE'}</span>
                     <span className="hidden lg:inline">{questViewMode === 'list' ? 'Quest log' : questViewMode === 'paths' ? 'My paths' : 'Skill tree'}</span>
@@ -3549,38 +4197,43 @@ export default function App() {
                     </div>
                   )}
                   {/* View switch — full-width segmented control on phones */}
-                  <div role="tablist" aria-label="Quest view" data-tour="quest-views" className="order-first sm:order-none w-full sm:w-auto grid grid-cols-3 sm:flex items-center bg-[#1a1a2e] rounded-lg sm:rounded border border-white/5 p-1 max-lg:!rounded-[10px] max-lg:!bg-[#12121e] max-lg:!p-[3px]">
+                  <div role="tablist" aria-label="Quest view" data-tour="quest-views" className={`order-first sm:order-none w-full sm:w-auto grid grid-cols-3 sm:flex items-center bg-[#1a1a2e] rounded-lg sm:rounded border border-white/5 p-1 ${classic ? '' : 'max-lg:!rounded-[10px] max-lg:!bg-[#12121e] max-lg:!p-[3px]'}`}>
                     <button
                       role="tab"
                       aria-selected={questViewMode === 'tree'}
                       onClick={() => setQuestViewMode('tree')}
-                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium ${
+                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer ${classic ? '' : 'max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium'} ${
                         questViewMode === 'tree' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      Skill tree
+                      {classic ? 'TREE' : 'Skill tree'}
                     </button>
                     <button
                       role="tab"
                       aria-selected={questViewMode === 'paths'}
                       onClick={() => setQuestViewMode('paths')}
-                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium ${
+                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer ${classic ? '' : 'max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium'} ${
                         questViewMode === 'paths' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      My paths
+                      {classic ? 'PATHS' : 'My paths'}
                     </button>
                     <button
                       role="tab"
                       aria-selected={questViewMode === 'list'}
                       onClick={() => setQuestViewMode('list')}
-                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium ${
+                      className={`px-3 py-1.5 sm:py-1 text-[10px] font-mono rounded transition-all cursor-pointer ${classic ? '' : 'max-lg:!rounded-lg max-lg:!py-2 max-lg:!text-[13px] max-lg:font-medium'} ${
                         questViewMode === 'list' ? 'bg-white/10 text-[#d4af37]' : 'text-slate-500 hover:text-slate-300'
                       }`}
                     >
-                      List
+                      {classic ? 'LIST' : 'List'}
                     </button>
                   </div>
+                  {classic && questViewMode === 'list' && (
+                    <div className="font-mono text-[10px] text-slate-300 bg-[#1a1a2e] border border-white/5 py-1.5 px-3 rounded">
+                      <span className="text-[#d4af37] font-bold">{countStandingSatisfied}</span> of {activeQuests.length} standing cleared
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -3588,9 +4241,10 @@ export default function App() {
                   first-week card stays on top; Pacts, the rituals and the
                   bounty sit below the list during the day, and on top at
                   dawn and at the campfire, when the ritual is the point. */}
-              {!isDesktop && journeyEl}
-              {!isDesktop && liveRitual === 'dawn' && dawnEl}
-              {!isDesktop && liveRitual === 'campfire' && campEl}
+              {classic && questTools}
+              {!isDesktop && !classic && journeyEl}
+              {!isDesktop && !classic && liveRitual === 'dawn' && dawnEl}
+              {!isDesktop && !classic && liveRitual === 'campfire' && campEl}
 
               {questViewMode === 'tree' ? (
                 <TaskSkillTree
@@ -3613,22 +4267,22 @@ export default function App() {
               ) : (
                 <>
                   {/* CATEGORY FILTER */}
-                  <div className="flex flex-wrap gap-2 mb-6 max-lg:!flex-nowrap max-lg:overflow-x-auto max-lg:!mb-4 max-lg:-mx-3 max-lg:px-3 sm:max-lg:-mx-4 sm:max-lg:px-4 hide-scrollbar">
+                  <div className={`flex flex-wrap gap-2 mb-6 ${classic ? '' : 'max-lg:!flex-nowrap max-lg:overflow-x-auto max-lg:!mb-4 max-lg:-mx-3 max-lg:px-3 sm:max-lg:-mx-4 sm:max-lg:px-4 hide-scrollbar'}`}>
                     <button
                       onClick={() => setQuestFilter('all')}
-                      className={`px-3 py-1 text-[10px] font-mono rounded-full border transition-all cursor-pointer shrink-0 max-lg:!px-3.5 max-lg:!py-1.5 max-lg:!text-[13px] ${
+                      className={`px-3 py-1 text-[10px] font-mono rounded-full border transition-all cursor-pointer shrink-0 ${classic ? '' : 'max-lg:!px-3.5 max-lg:!py-1.5 max-lg:!text-[13px]'} ${
                         questFilter === 'all' 
                           ? 'bg-slate-800 text-white border-slate-600' 
                           : 'bg-transparent text-slate-500 border-white/5 hover:border-white/20 hover:text-slate-300'
                       }`}
                     >
-                      <span className="lg:hidden">All</span><span className="hidden lg:inline">ALL</span>
+                      {classic ? 'ALL' : <><span className="lg:hidden">All</span><span className="hidden lg:inline">ALL</span></>}
                     </button>
                     {(Object.keys(STATS) as StatType[]).map((stat) => (
                       <button
                         key={stat}
                         onClick={() => setQuestFilter(stat)}
-                        className={`px-3 py-1 text-[10px] font-mono rounded-full border transition-all cursor-pointer shrink-0 max-lg:!px-3.5 max-lg:!py-1.5 max-lg:!text-[13px] capitalize ${
+                        className={`px-3 py-1 text-[10px] font-mono rounded-full border transition-all cursor-pointer shrink-0 ${classic ? '' : 'max-lg:!px-3.5 max-lg:!py-1.5 max-lg:!text-[13px]'} capitalize ${
                           questFilter === stat 
                             ? '' 
                             : 'bg-transparent text-slate-500 border-white/5 hover:border-white/20 hover:text-slate-300'
@@ -3646,10 +4300,14 @@ export default function App() {
 
               {/* DAILY QUESTS CONTAINER — dimmed at the Campfire so the day's
                   unfinished quests recede while you wind down. */}
-              <div className={`space-y-2 lg:space-y-4 mb-6 lg:mb-8 transition-opacity duration-500 ${dayPhase === 'campfire' ? 'opacity-50' : ''}`}>
-                <div className="flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5">
+              <div className={`${classic ? 'space-y-4 mb-8' : 'space-y-2 lg:space-y-4 mb-6 lg:mb-8'} transition-opacity duration-500 ${dayPhase === 'campfire' ? 'opacity-50' : ''}`}>
+                <div className={classic ? 'flex justify-between items-center border-b border-white/5 pb-1.5' : 'flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5'}>
+                  {classic ? (
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">DAILY QUESTS</h3>
+                  ) : (
                   <h3 className="font-mono text-[14px] lg:text-[12px] font-semibold text-slate-200 lg:text-[#9391a0] lg:tracking-[0.045em]">Daily</h3>
-                  <span className="font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500">
+                  )}
+                  <span className={classic ? 'font-mono text-[9px] text-slate-500 uppercase' : 'font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500'}>
                     {countDaytimeClearedToday} of {daytimeDailies.length} cleared today
                   </span>
                 </div>
@@ -3657,23 +4315,27 @@ export default function App() {
                 {daytimeDailies.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing daily quests. Click "+ Add a Quest" to establish one!</p>
                 ) : (
-                  <div className="overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]">
+                  <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {daytimeDailies.map((q) => {
                       const completedToday = isLoggedToday(q.id);
                       const streak = getQuestStreak(q);
                       const todayIsMin = ledger.some((e) => e.questId === q.id && e.date === currentMockDate && e.kind === 'minimum');
 
-                      return isDesktop ? renderDeskRow(q, { done: completedToday, streak, todayIsMin }) : renderPhoneRow(q, { done: completedToday, streak, todayIsMin });
+                      return isDesktop ? renderDeskRow(q, { done: completedToday, streak, todayIsMin }) : classic ? renderClassicDaily(q, completedToday, streak, todayIsMin) : renderPhoneRow(q, { done: completedToday, streak, todayIsMin });
                     })}
                   </div>
                 )}
               </div>
 
               {/* WEEKLY QUESTS CONTAINER */}
-              <div className="space-y-2 lg:space-y-4 mb-6 lg:mb-8">
-                <div className="flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5">
+              <div className={classic ? 'space-y-4 mb-8' : 'space-y-2 lg:space-y-4 mb-6 lg:mb-8'}>
+                <div className={classic ? 'flex justify-between items-center border-b border-white/5 pb-1.5' : 'flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5'}>
+                  {classic ? (
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">WEEKLY QUESTS</h3>
+                  ) : (
                   <h3 className="font-mono text-[14px] lg:text-[12px] font-semibold text-slate-200 lg:text-[#9391a0] lg:tracking-[0.045em]">Weekly</h3>
-                  <span className="font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500">
+                  )}
+                  <span className={classic ? 'font-mono text-[9px] text-slate-500 uppercase' : 'font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500'}>
                     {countWeekliesSatisfiedThisWeek} of {activeWeeklies.length} on target this week
                   </span>
                 </div>
@@ -3681,7 +4343,7 @@ export default function App() {
                 {activeWeeklies.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing weekly quests. Click "+ Add a Quest" to establish one!</p>
                 ) : (
-                  <div className="overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]">
+                  <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {activeWeeklies.map((q) => {
                       const loggedToday = isLoggedToday(q.id);
                       const satisfiedThisWeek = isWeeklySatisfied(q);
@@ -3694,7 +4356,7 @@ export default function App() {
                         streak,
                         todayIsMin,
                         extra: <span className={`tabular-nums font-medium ${satisfiedThisWeek ? 'text-emerald-300' : 'text-slate-400'}`}>{currentWeekCount} of {q.target} this week</span>,
-                      }) : renderPhoneRow(q, {
+                      }) : classic ? renderClassicWeekly(q, loggedToday, satisfiedThisWeek, streak, currentWeekCount, todayIsMin) : renderPhoneRow(q, {
                         done: loggedToday,
                         streak,
                         todayIsMin,
@@ -3706,10 +4368,14 @@ export default function App() {
               </div>
 
               {/* MILESTONES CONTAINER */}
-              <div className="space-y-2 lg:space-y-4 mb-4">
-                <div className="flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5">
+              <div className={classic ? 'space-y-4 mb-4' : 'space-y-2 lg:space-y-4 mb-4'}>
+                <div className={classic ? 'flex justify-between items-center border-b border-white/5 pb-1.5' : 'flex justify-between items-baseline lg:items-center px-0.5 lg:px-0 lg:border-b lg:border-[var(--pc-line)] lg:pb-1.5'}>
+                  {classic ? (
+                  <h3 className="font-mono text-[10px] text-slate-500 font-bold uppercase tracking-wider">MILESTONES</h3>
+                  ) : (
                   <h3 className="font-mono text-[14px] lg:text-[12px] font-semibold text-slate-200 lg:text-[#9391a0] lg:tracking-[0.045em]">Milestones</h3>
-                  <span className="font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500">
+                  )}
+                  <span className={classic ? 'font-mono text-[9px] text-slate-500 uppercase' : 'font-mono font-normal lg:font-semibold text-[12.5px] lg:text-[11.5px] text-slate-500'}>
                     {countMilestonesCleared} of {activeMilestones.length} cleared
                   </span>
                 </div>
@@ -3717,11 +4383,11 @@ export default function App() {
                 {activeMilestones.length === 0 ? (
                   <p className="font-mono text-[10px] text-slate-600 py-2">No standing milestone quests. Click "+ Add a Quest" to declare a grand task!</p>
                 ) : (
-                  <div className="overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]">
+                  <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {activeMilestones.map((q) => {
                       const cleared = isMilestoneSatisfied(q.id);
 
-                      return isDesktop ? renderDeskRow(q, { done: cleared }) : renderPhoneRow(q, { done: cleared });
+                      return isDesktop ? renderDeskRow(q, { done: cleared }) : classic ? renderClassicMilestone(q, cleared) : renderPhoneRow(q, { done: cleared });
                     })}
                   </div>
                 )}
@@ -3730,14 +4396,14 @@ export default function App() {
               {/* "+ ADD A QUEST" dotted button */}
               <button
                 onClick={() => setIsAddQuestOpen(true)}
-                className="w-full border-2 border-dashed border-white/10 hover:border-[#d4af37]/40 text-slate-400 hover:text-[#d4af37] py-3 rounded-lg flex items-center justify-center gap-2 mt-6 cursor-pointer font-mono text-[10px] uppercase tracking-wider transition-all select-none hover:bg-[#d4af37]/5 max-lg:!mt-3 max-lg:!rounded-[14px] max-lg:!border max-lg:normal-case max-lg:!tracking-normal max-lg:!text-[14px] max-lg:!font-medium"
+                className={`w-full border-2 border-dashed border-white/10 hover:border-[#d4af37]/40 text-slate-400 hover:text-[#d4af37] py-3 rounded-lg flex items-center justify-center gap-2 mt-6 cursor-pointer font-mono text-[10px] uppercase tracking-wider transition-all select-none hover:bg-[#d4af37]/5 ${classic ? '' : 'max-lg:!mt-3 max-lg:!rounded-[14px] max-lg:!border max-lg:normal-case max-lg:!tracking-normal max-lg:!text-[14px] max-lg:!font-medium'}`}
               >
                 <Plus className="w-4 h-4" />
-                <span>Add a quest</span>
+                <span>{classic ? 'Add a Quest' : 'Add a quest'}</span>
               </button>
               </>
               )}
-              {!isDesktop && (
+              {!isDesktop && !classic && (
                 <div data-testid="todays-extras" className="mt-7">
                   <h3 className="mb-2 px-0.5 text-[14px] font-semibold text-slate-200">Today's extras</h3>
                   {phoneExtras}
@@ -3746,7 +4412,7 @@ export default function App() {
             </div>
 
             {/* BALANCE CARD (Radar Chart and effort progress bars) */}
-            <PhoneFold fold={!isDesktop} forceOpen={!!tour} className={`order-2 ${show('character')}`} testId="fold-balance" tint="rgba(212,175,55,0.12)" icon={<Scale className="h-[17px] w-[17px] text-[#f0d77a]" />} title="Balance" note="Where your effort goes">
+            <PhoneFold fold={!isDesktop && !classic} forceOpen={!!tour} className={`order-2 ${show('character')}`} testId="fold-balance" tint="rgba(212,175,55,0.12)" icon={<Scale className="h-[17px] w-[17px] text-[#f0d77a]" />} title="Balance" note="Where your effort goes">
             <div id="balance-panel" className={`order-2 lg:order-none bg-[#15152a] border border-[#d4af37]/20 rounded-xl p-4 sm:p-6 shadow-[0_0_15px_rgba(212,175,55,0.05)] ${show('character')}`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-white/5 pb-3">
                 <div>
@@ -3829,10 +4495,10 @@ export default function App() {
 
             {/* CHRONICLE PANEL (with the weekly recap above it) */}
             <div className={`order-8 lg:order-none ${show('character')}`}>
-              <PhoneFold fold={!isDesktop} forceOpen={!!tour} className="mb-3" testId="fold-legend" tint="rgba(96,165,250,0.12)" icon={<BookOpen className="h-[17px] w-[17px] text-blue-300" />} title="Legend" note="Your hero's story, chapter by chapter">
+              <PhoneFold fold={!isDesktop && !classic} forceOpen={!!tour} className="mb-3" testId="fold-legend" tint="rgba(96,165,250,0.12)" icon={<BookOpen className="h-[17px] w-[17px] text-blue-300" />} title="Legend" note="Your hero's story, chapter by chapter">
                 <LegendCard progress={legend} userClass={userClass} heroLook={heroLook} fire={heroFire} gear={heroGear} aura={heroAura} />
               </PhoneFold>
-              <PhoneFold fold={!isDesktop} forceOpen={!!tour} className="mb-6" testId="fold-armory" tint="rgba(255,255,255,0.06)" icon={<Shield className="h-[17px] w-[17px] text-slate-300" />} title="Armory" note="Gear earned by real habits">
+              <PhoneFold fold={!isDesktop && !classic} forceOpen={!!tour} className="mb-6" testId="fold-armory" tint="rgba(255,255,255,0.06)" icon={<Shield className="h-[17px] w-[17px] text-slate-300" />} title="Armory" note="Gear earned by real habits">
               <ArmoryCard state={armory} progress={armoryProgress} ledger={ledger} today={currentMockDate} userClass={userClass} heroLook={heroLook} tiers={legendTiers} fire={heroFire} onEquip={equip} />
               </PhoneFold>
               {/* Wide screens: the smaller cards sit side by side in pairs */}
@@ -3910,7 +4576,7 @@ export default function App() {
       )}
 
       {hasCreatedCharacter && focusRun && !focusView && !resist && (
-        <FocusBar run={focusRun} onOpen={() => setFocusView({ kind: 'run' })} onTogglePause={() => setFocusRun((r) => (r ? (r.pausedLeft != null ? resumeRun(r, Date.now()) : pauseRun(r, Date.now())) : r))} />
+        <FocusBar classic={classic} run={focusRun} onOpen={() => setFocusView({ kind: 'run' })} onTogglePause={() => setFocusRun((r) => (r ? (r.pausedLeft != null ? resumeRun(r, Date.now()) : pauseRun(r, Date.now())) : r))} />
       )}
       <FocusTitle run={focusRun} />
       {focusView && (
@@ -3947,6 +4613,18 @@ export default function App() {
         />
       )}
 
+      {classic && hasCreatedCharacter && !resist && (
+        <button
+          type="button"
+          id="resist-fab"
+          onClick={() => setResist({ shadowId: null })}
+          className="fixed right-4 z-40 flex items-center gap-2 rounded-full border border-orange-300 bg-gradient-to-br from-orange-900 to-orange-700 px-4 py-3 font-sans text-xs font-bold uppercase tracking-[0.12em] text-orange-50 shadow-[0_0_22px_rgba(251,146,60,0.5)] transition-transform hover:scale-105 cursor-pointer bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] lg:hidden"
+          aria-label="Resist an urge"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true"><path d="M12 2 L20 6 V12 Q20 18 12 22 Q4 18 4 12 V6Z" fill="#1a0d05" stroke="#fb923c" strokeWidth="1.6" /><path d="M12 7 Q15 11 14 14 Q13 16 12 16 Q10 16 10 14 Q9.5 11 12 7Z" fill="#fb923c" /></svg>
+          Resist
+        </button>
+      )}
       <Suspense fallback={null}>
         {resist && (() => { const ResistFlow = resistReady ?? ResistFlowLazy; return (
           <ResistFlow
@@ -4163,7 +4841,7 @@ export default function App() {
       {renderQuestSheet()}
 
       {/* PHONE MORE SHEET — settings that sit in the PC sidebar */}
-      {isMoreOpen && (
+      {isMoreOpen && !classic && (
         <>
           <div className="lg:hidden fixed inset-0 z-[35] bg-[#04040a]/55" onClick={() => setIsMoreOpen(false)} aria-hidden />
           <div className="lg:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-50 mx-auto max-w-md overflow-hidden rounded-2xl border border-white/[0.11] bg-[#151523] shadow-2xl animate-fade-in" role="menu" aria-label="More">
@@ -4174,6 +4852,7 @@ export default function App() {
               { icon: Leaf, label: feel.calm ? 'Calm mode · on' : 'Calm mode · off', onClick: () => updateFeel({ calm: !feel.calm }), active: feel.calm },
               { icon: Compass, label: 'App tour', onClick: startTour },
               { icon: FlaskConical, label: 'Diagnostics', onClick: () => setIsDiagOpen(true) },
+              { icon: Palette, label: 'Classic design', onClick: () => switchLook('classic') },
             ].map(({ icon: Icon, label, onClick, active }) => (
               <button
                 key={label}
@@ -4189,6 +4868,45 @@ export default function App() {
         </>
       )}
 
+      {classic ? (
+      <>
+      {/* PHONE TAB BAR — native-style primary navigation, thumb-reachable and
+          always visible. On PC the tabs sit in the header bar. */}
+      <nav
+        aria-label="Primary"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#d4af37]/20 bg-[#0d0d1f]/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-3 max-w-md mx-auto">
+          {([
+            { key: 'character', label: 'Character', icon: UserRound },
+            { key: 'quests', label: 'Quests', icon: Swords },
+            { key: 'growth', label: 'Growth', icon: Sprout },
+          ] as const).map(({ key, label, icon: Icon }) => {
+            const active = mainTab === key;
+            return (
+              <button
+                key={key}
+                data-tour={`tab-${key}`}
+                onClick={() => {
+                  if (active) window.scrollTo({ top: 0, behavior: 'smooth' });
+                  else { setMainTab(key); window.scrollTo({ top: 0 }); }
+                }}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex flex-col items-center justify-center gap-1 pt-2.5 pb-2 min-h-[56px] transition-colors cursor-pointer ${
+                  active ? 'text-[#d4af37]' : 'text-slate-500 active:text-slate-300'
+                }`}
+              >
+                <span className={`absolute top-0 h-0.5 w-10 rounded-full transition-all ${active ? 'bg-[#d4af37]' : 'bg-transparent'}`} />
+                <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
+                <span className="font-mono text-[9px] font-bold uppercase tracking-wider">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+      </>
+      ) : (
+      <>
       {/* PHONE TAB BAR — Quests · Character · Resist · Growth · More.
           Resist sits in the middle, one tap away, without covering content.
           On PC the tabs and Resist live in the sidebar. */}
@@ -4247,6 +4965,8 @@ export default function App() {
           })}
         </div>
       </nav>
+      </>
+      )}
 
     </div>
   );
