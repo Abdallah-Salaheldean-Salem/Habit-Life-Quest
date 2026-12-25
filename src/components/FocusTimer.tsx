@@ -107,7 +107,7 @@ export function FocusBar({ run, onOpen, onTogglePause }: { run: FocusRun; onOpen
   const now = useNow(running(run));
   const paused = run.pausedLeft != null;
   return (
-    <div data-testid="focus-bar" className="lg:hidden fixed left-3 right-[8.5rem] bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-40 flex items-center gap-2 rounded-xl border border-[#d4af37]/40 bg-[#1c1626]/95 py-2 pl-3 pr-2 shadow-[0_8px_20px_rgba(0,0,0,0.6)] backdrop-blur-md">
+    <div data-testid="focus-bar" className="lg:hidden fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.75rem)] z-40 mx-auto max-w-md flex items-center gap-2 rounded-xl border border-[#d4af37]/40 bg-[#1c1626]/95 py-2 pl-3 pr-2 shadow-[0_8px_20px_rgba(0,0,0,0.6)] backdrop-blur-md">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer" aria-label="Open the focus timer">
         <MiniCandle />
         <span className="min-w-0 flex-1">
