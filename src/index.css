@@ -185,6 +185,10 @@ html.campfire body {
   .pc-ui { font-feature-settings: 'cv11', 'ss01'; }
 }
 html, body { background-color: #0a0a13; }
+/* Classic phone design (a player setting): the earlier page colour. Low
+   specificity so the Campfire evening background still wins. */
+html:where(.look-classic),
+html:where(.look-classic) body { background-color: #050510; }
 .pc-ui {
   --pc-surface: #12121e;
   --pc-raised: #171726;

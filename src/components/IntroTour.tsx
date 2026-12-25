@@ -34,7 +34,7 @@ export function tourSteps(name: string, cls: UserClass): TourStep[] {
 
     { id: 'tab-character', section: C, tab: 'character', target: '[data-tour="tab-character"]', title: 'Character: who you are becoming',
       body: 'Your hero, your progress and everything you have earned. Switch tabs here any time.' },
-    { id: 'hero', section: C, tab: 'character', target: '[data-testid="hero-banner"]', title: 'Your hero',
+    { id: 'hero', section: C, tab: 'character', target: '[data-testid="hero-banner"], #character-panel', title: 'Your hero',
       body: 'Every quest earns XP in one of five areas: Body, Mind, Career, Spirit and Hobby. Level up and your hero grows. The pencil edits your name, class and look.' },
     { id: 'balance', section: C, tab: 'character', target: '#balance-panel', title: 'Balance',
       body: 'Where your effort goes, over 7 days, 30 days or all time. A lopsided shape shows what you are neglecting.' },
@@ -71,7 +71,7 @@ export function tourSteps(name: string, cls: UserClass): TourStep[] {
       body: 'Six tiny daily pillars in one tap, for when you want a simple, complete day.' },
     { id: 'season', section: Q, tab: 'quests', target: '[data-tour="season"]', title: 'Season Loadout',
       body: 'A ready-made set of quests for a 12-week focus.' },
-    { id: 'ledger', section: Q, tab: 'quests', target: '[data-tour="stats"]', title: 'Your ledger',
+    { id: 'ledger', section: Q, tab: 'quests', target: '[data-tour="stats"], #ledger-stats-panel', title: 'Your ledger',
       body: 'Total XP, your day streak and today’s focus time at a glance.' },
 
     { id: 'tab-growth', section: G, tab: 'growth', target: '[data-tour="tab-growth"]', title: 'Growth: what you want less of',
