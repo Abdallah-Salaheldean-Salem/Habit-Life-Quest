@@ -33,7 +33,7 @@ const STEPS = 4;
 /**
  * A short first-run introduction, right after a hero is made: why this app,
  * one first quest, how showing up and logging work, then explore or take the
- * full tour. The 27-step tour stays optional and replayable.
+ * short tour. The tour stays optional and replayable.
  */
 export default function QuickIntro({
   name,
@@ -126,7 +126,7 @@ export default function QuickIntro({
               </>
             ) : (
               <>
-                <p className="mt-2 text-sm leading-relaxed text-slate-300">Start smaller than feels worthy. Something you could do even on a bad day.</p>
+                <p className="mt-2 text-sm leading-relaxed text-slate-300">Pick something small enough to do even on a bad day.</p>
                 <ul className="mt-4 grid gap-2" aria-label="Starter quests">
                   {STARTERS.map((q, n) => (
                     <li key={q.title}>
@@ -181,13 +181,13 @@ export default function QuickIntro({
             <ClassHero cls={cls} look={look} bust backdrop={false} className="mx-auto mt-5 h-20 w-20 rounded-full border border-[#d4af37]/40 bg-[#0c0c1b]" title={name} />
             <h2 id="intro-title" className="mt-4 text-center font-serif text-xl font-bold text-slate-100">You're ready</h2>
             <p className="mt-2 text-center text-sm leading-relaxed text-slate-300">
-              That's all you need. Look around on your own, or let us show you every part of the app.
+              That's all you need. Look around on your own, or take a one-minute tour of the main parts.
             </p>
             <div className="mt-6 grid gap-2.5">
               <button ref={mainRef} type="button" onClick={onExplore} className={primary}>Explore the app</button>
-              <button type="button" onClick={onTour} className={secondary}><Compass className="h-3.5 w-3.5" /> Take the full tour</button>
+              <button type="button" onClick={onTour} className={secondary}><Compass className="h-3.5 w-3.5" /> Take the tour</button>
             </div>
-            <p className="mt-3 text-center text-[11px] text-slate-500">The full tour is always in the ⋯ menu (the compass on a computer).</p>
+            <p className="mt-3 text-center text-[11px] text-slate-500">You can take it any time: it’s “App tour” in the menu.</p>
           </>
         )}
       </div>

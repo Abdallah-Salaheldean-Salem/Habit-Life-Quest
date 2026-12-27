@@ -3762,7 +3762,7 @@ export default function App() {
                       ? daytimeDailies.length === 0
                         ? 'No daily quests yet. Add one to get going.'
                         : countDaytimeClearedToday >= daytimeDailies.length
-                          ? `All ${daytimeDailies.length} daily quests done today.`
+                          ? daytimeDailies.length === 1 ? 'Your daily quest is done today.' : `All ${daytimeDailies.length} daily quests done today.`
                           : `${countDaytimeClearedToday} of ${daytimeDailies.length} daily quests done today.`
                       : isDesktop
                         ? 'Name what you want less of, see what it gives you, and pick a swap. Then press Resist when it strikes.'

@@ -22,76 +22,53 @@ export interface TourStep {
   body: React.ReactNode;
 }
 
-/** The walk-through a new hero gets right after naming themselves and picking a class: every tab, every part. */
+/**
+ * The optional tour, offered at the end of the welcome. It starts where the
+ * player acts (logging a quest), then what they track, then Resist, and gives
+ * each tab one line for everything else, so a new player learns a few things
+ * well instead of every system at once. Each step can be skipped.
+ */
 export function tourSteps(name: string, cls: UserClass): TourStep[] {
   const C = 'Character tab';
   const Q = 'Quests tab';
   const G = 'Growth tab';
   const A = 'Anywhere';
   return [
-    { id: 'welcome', section: 'Welcome', tab: 'character', title: `Welcome, ${name} the ${CLASSES[cls].name}`,
-      body: 'Habit Quest turns the small things you do every day into a legend. Here is everything in the app: three tabs and a few tools. About two minutes.' },
+    { id: 'welcome', section: 'Welcome', tab: 'quests', title: `Welcome, ${name} the ${CLASSES[cls].name}`,
+      body: 'A quick look at the main parts: logging, what you track, and the Resist button. About a minute. Press Esc or the ✕ to stop any time.' },
 
-    { id: 'tab-character', section: C, tab: 'character', target: '[data-tour="tab-character"]', title: 'Character: who you are becoming',
-      body: 'Your hero, your progress and everything you have earned. Switch tabs here any time.' },
-    { id: 'hero', section: C, tab: 'character', target: '[data-testid="hero-banner"], #character-panel', title: 'Your hero',
-      body: 'Every quest earns XP in one of five areas: Body, Mind, Career, Spirit and Hobby. Level up and your hero grows. The pencil edits your name, class and look.' },
-    { id: 'balance', section: C, tab: 'character', target: '#balance-panel', title: 'Balance',
-      body: 'Where your effort goes, over 7 days, 30 days or all time. A lopsided shape shows what you are neglecting.' },
-    { id: 'achievements', section: C, tab: 'character', target: '#achievements-panel', title: 'Achievements',
-      body: 'Milestones for showing up: first steps, streaks, levels and more.' },
-    { id: 'legend', section: C, tab: 'character', target: '#legend-card', title: 'Your legend',
-      body: 'Your class has a four-chapter story. Each piece of your hero unlocks as you build habits. Tap Peek to see what is coming.' },
-    { id: 'armory', section: C, tab: 'character', target: '#armory', title: 'The Armory',
-      body: 'Weapons, armour, cloaks and charms, each earned by a real habit and never bought. Equip them to change your look. Gear gives boons: Might, Fortune, Ward and Resolve add bonus XP.' },
-    { id: 'renown', section: C, tab: 'character', target: '#renown-card', title: 'Renown and the Ghost Duel',
-      body: 'Each week you race your own last week. Beat your ghost to earn Renown, which never goes down. Choose a Vow early in the week to set the challenge.' },
-    { id: 'buddy', section: C, tab: 'character', target: '#buddy-card', title: 'Your buddy',
-      body: "Link up with one friend by Character ID. You each see the other's hero and whether they showed up today, and can send one cheer a day. Nothing else is shared." },
-    { id: 'identity', section: C, tab: 'character', target: '#identity-card', title: 'Who you are becoming',
-      body: 'Each quest is a vote for the person you want to be. Your votes add up here.' },
-    { id: 'recap', section: C, tab: 'character', target: '#weekly-recap', title: 'Weekly recap',
-      body: 'Every Sunday: your week in one card, with your best day, your streak and what to try next.' },
-    { id: 'chronicle', section: C, tab: 'character', target: '#chronicle-panel', title: 'Chronicle',
-      body: 'Every day you have logged, as a calendar. Tap a day to replay it. Streak shields protect a missed day.' },
+    { id: 'tab-quests', section: Q, tab: 'quests', target: '[data-tour="tab-quests"]', title: 'Quests: your daily habits',
+      body: 'Most of your time is spent here. Switch tabs here, or with the keys 1, 2 and 3 on a computer.' },
+    { id: 'views', section: Q, tab: 'quests', target: '[data-tour="quest-views"]', title: 'Log a quest',
+      body: 'Switch between Skill tree, My paths and List here. The tree and paths suggest quests; List shows yours. Tap the circle when one is done (on a phone you can also swipe right). On a hard day, log the minimum version: it still counts.' },
+    { id: 'fire', section: Q, tab: 'quests', target: '#journey-card', title: 'Your first week',
+      body: 'The Starting Fire: five small steps to get going. Each one says what to do today.' },
+    { id: 'ledger', section: Q, tab: 'quests', target: '[data-tour="stats"], #ledger-stats-panel', title: 'At a glance',
+      body: 'Your streak and what you are tracking. On the new design, tap a tile to open it.' },
+    { id: 'pacts', section: Q, tab: 'quests', target: '#pacts', title: 'Pacts (optional)',
+      body: 'A rule you set yourself, like "if I miss my run twice, I walk 20 minutes before anything fun". When one is due, it shows at the top.' },
+    { id: 'rituals', section: Q, tab: 'quests', target: '[data-tour="dawn"], [data-tour="campfire"]', title: 'Morning and evening (optional)',
+      body: 'Dawn is a short morning checklist. The Campfire is one line at night about what went well.' },
 
-    { id: 'tab-quests', section: Q, tab: 'quests', target: '[data-tour="tab-quests"]', title: 'Quests: what you do each day',
-      body: 'Your habits live here. This is where you log them.' },
-    { id: 'fire', section: Q, tab: 'quests', target: '#journey-card', title: 'Your first week: the Starting Fire',
-      body: 'Five small steps that get you going. Each one tells you what to do today and what you earn.' },
-    { id: 'views', section: Q, tab: 'quests', target: '[data-tour="quest-views"]', title: 'Tree, Paths and List',
-      body: 'Tree: tap a node to make it a quest. Paths: ready-made plans, or forge your own. List: your quests. Tap the check, or swipe right on a phone, to log one. On a hard day the minimum version counts.' },
-    { id: 'pacts', section: Q, tab: 'quests', target: '#pacts', title: 'Pacts',
-      body: 'Set your own rule for a quest, like "if I miss, I do ten push-ups". Your words, your rule.' },
-    { id: 'dawn', section: Q, tab: 'quests', target: '[data-tour="dawn"]', title: 'Dawn Ritual',
-      body: 'A short morning checklist. Finish it and the rest of the day earns bonus XP.' },
-    { id: 'campfire', section: Q, tab: 'quests', target: '[data-tour="campfire"]', title: 'The Campfire',
-      body: 'Your evening: one line about what went well banks the day, even if nothing else did.' },
-    { id: 'mvd', section: Q, tab: 'quests', target: '[data-tour="mvd"]', title: 'Minimum Viable Day',
-      body: 'Six tiny daily pillars in one tap, for when you want a simple, complete day.' },
-    { id: 'season', section: Q, tab: 'quests', target: '[data-tour="season"]', title: 'Season Loadout',
-      body: 'A ready-made set of quests for a 12-week focus.' },
-    { id: 'ledger', section: Q, tab: 'quests', target: '[data-tour="stats"], #ledger-stats-panel', title: 'Your ledger',
-      body: 'Your streak and what you’re tracking, at a glance. On the new design, tap a tile to open it.' },
+    { id: 'tab-character', section: C, tab: 'character', target: '[data-tour="tab-character"]', title: 'Character: your progress',
+      body: 'Your hero levels up as you log. Achievements, the gear and story you unlock, your weekly recap and a calendar of every day you have logged are all here too.' },
+    { id: 'renown', section: C, tab: 'character', target: '#renown-card', title: 'The ghost duel',
+      body: 'Each week you race your own last week, never other people. Pick a vow by Tuesday if you want a different challenge.' },
+    { id: 'buddy', section: C, tab: 'character', target: '#buddy-card', title: 'A buddy (optional)',
+      body: 'Link up with one friend. You see whether each other showed up today and can send one cheer a day. Nothing else is shared.' },
 
     { id: 'tab-growth', section: G, tab: 'growth', target: '[data-tour="tab-growth"]', title: 'Growth: what you want less of',
-      body: 'Habits to break and the person you are growing into.' },
-    { id: 'shadows', section: G, tab: 'growth', target: '#shadow-lairs', title: 'Name your shadows',
-      body: 'Something you want less of, like scrolling or sugar, becomes a shadow. Give it a form, find what it gives you, and pick a swap.' },
-    { id: 'debuffs', section: G, tab: 'growth', target: '#debuffs-panel', title: 'Map it first',
-      body: 'Log when and where an urge hits for two weeks before you fight it. Write a plan for a slip. Need help now? Support is always one tap away here.' },
-    { id: 'traits', section: G, tab: 'growth', target: '#traits-panel', title: 'Traits',
-      body: 'Pick a facet of who you want to be, tie it to habits you already do, and check in once a week.' },
+      body: 'Name a habit you want to break, like scrolling or sugar. See what it gives you, then pick a swap to do instead.' },
+    { id: 'resist', section: A, tab: 'growth', target: '#resist-fab, #resist-btn', title: 'When an urge hits',
+      body: 'Tap Resist, on any tab. A 90-second timer starts straight away: breathe, try your swap, then say whether it passed. Either answer is fine. If it is more than an urge, help is one tap away.' },
 
-    { id: 'resist', section: A, tab: 'growth', target: '#resist-fab, #resist-btn', title: 'When an urge hits, Resist',
-      body: 'On every tab. Tap Resist and breathe for 90 seconds. Urges rise and fall like a wave. Ride it out and the shadow weakens.' },
     { id: 'reminders', section: A, target: '[data-tour="reminders"]', title: 'Reminders and settings',
-      body: 'Turn on reminders, even when the app is closed. Sound, Calm mode, theme and this tour live here too.' },
+      body: 'Reminders (even with the app closed), sound, Calm mode, the design, and this tour.' },
     { id: 'sync', section: A, target: '[data-tour="sync"]', title: 'Keep it safe',
-      body: 'Your data stays on this device. Sync backs it up and lets you play on other devices with a Character ID.' },
+      body: 'Your data stays on this device. Turn on sync to back it up and use it on other devices.' },
 
-    { id: 'go', section: 'Ready', tab: 'quests', title: 'Strike the flint',
-      body: 'Your first step: pick one quest and log it today. That lights your Starting Fire.' },
+    { id: 'go', section: 'Ready', tab: 'quests', title: 'Your first step',
+      body: 'Log one quest today. That is all it takes to start.' },
   ];
 }
 
