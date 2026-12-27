@@ -254,7 +254,7 @@ export const ARMORY: ArmoryItem[] = [
   },
   {
     id: 'soulbound-lantern', name: 'Soulbound Lantern', slot: 'charm', rarity: 'rare', stat: 'spirit', unlock: { kind: 'journey' },
-    boons: { fortune: 3, ward: 3 }, blurb: 'The Starting Fire, carried at your hip. Yours once the Oath is sworn.',
+    boons: { fortune: 3, ward: 3 }, blurb: 'The Starting Fire, carried at your hip. Yours after your first five days.',
     art: (t) =>
       `<g class="hq-bob"><path d="M14 92 Q18 86 22 92" stroke="${trim(t)}" stroke-width=".6" fill="none"/>` +
       `<path d="M13 94 H23 L22 106 H14Z" fill="#14142a" stroke="${t >= 1 ? GOLD : '#94a3b8'}" stroke-width=".8"/>` +

@@ -62,7 +62,7 @@ export default function PactsCard({
         <div key={q.id} role="status" className="mt-3 rounded-lg border border-orange-400/50 bg-orange-500/10 p-3">
           <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-orange-300">Pact due · {pactMissedDays(q, ledger, today)} days without “{q.title}”</p>
           <p className="mt-1 text-sm text-slate-100">You owe {q.pact!.owe}.</p>
-          <p className="mt-0.5 font-serif text-xs italic text-slate-400">Your words, your rule. Pay it and the slate is clean.</p>
+          <p className="mt-0.5 font-serif text-xs italic text-slate-400">Done it? Mark it paid and it’s cleared.</p>
           <button type="button" onClick={() => onPay(q.id)} className="mt-2 rounded bg-gradient-to-r from-orange-600 to-amber-400 px-3 py-1.5 font-sans text-[10px] font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
             I paid it
           </button>
@@ -114,7 +114,7 @@ export default function PactsCard({
             <input value={witness} onChange={(e) => setWitness(e.target.value)} maxLength={30} placeholder="a friend’s name" className="rounded border border-white/10 bg-[#15152a] px-2 py-1.5" />
           </label>
           <button type="submit" disabled={!questId || !owe.trim()} className="rounded bg-gradient-to-r from-orange-600 to-amber-400 py-2 font-sans text-[10px] font-bold uppercase tracking-widest text-[#050510] disabled:opacity-40 cursor-pointer">
-            Sign the pact
+            Save pact
           </button>
         </form>
       )}

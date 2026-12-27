@@ -1,6 +1,6 @@
 # Writing pass: proposed changes
 
-Nothing is changed yet. The goal is plain labels that say what happens, with no moral tacked on the end. Warm lines stay where they tell you something useful (for example "it still counts").
+Applied in full (December 2026). The goal is plain labels that say what happens, with no moral tacked on the end. Warm lines stay where they tell you something useful (for example "it still counts").
 
 **Left alone:** the game layer's names (Ghost duel, Pacts, Resist, shadows, Starting Fire, Dawn, Campfire, Armory, Legend, class and gear names, the class stories), your own Minimum Viable Day quest descriptions (prayers, lab work and so on), and all safety and crisis wording.
 

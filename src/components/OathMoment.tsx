@@ -41,20 +41,20 @@ export default function OathMoment({
       <div className="w-full max-w-sm text-center animate-fade-in" onClick={(e) => e.stopPropagation()}>
         <p className="font-mono text-[10px] font-bold uppercase tracking-[0.3em] text-orange-300">The Starting Fire</p>
         <ClassHero cls={userClass} look={heroLook} tiers={progress?.tiers} fire={2} idle className="hq-reveal mx-auto mt-3 w-40 aspect-[2/3]" title={look.name} />
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400">Five days lit · the Oath is sworn</p>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.25em] text-slate-400">Five days done</p>
         <h2 id="oath-title" className="mt-1 font-serif text-2xl font-bold uppercase tracking-[0.14em] text-orange-300">
           Firekeeper
         </h2>
         <p className="mt-2 font-serif text-sm italic leading-relaxed text-slate-300">
           {piece
-            ? `Your first legend piece is yours: ${piece.track.names[piece.tier]}. The fire is lit. Now it’s yours to keep.`
-            : 'The fire is lit. Now it’s yours to keep.'}
+            ? `Your first legend piece is yours: ${piece.track.names[piece.tier]}. You’ve logged on five days. Keep going at your own pace.`
+            : 'You’ve logged on five days. Keep going at your own pace.'}
         </p>
         <button
           onClick={onClose}
           className="mt-5 rounded-lg bg-gradient-to-r from-orange-600 to-amber-400 px-6 py-2.5 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] transition-all hover:from-orange-500 hover:to-amber-300 cursor-pointer"
         >
-          Keep the fire
+          Continue
         </button>
       </div>
     </div>

@@ -25,38 +25,38 @@ export interface JourneyStep {
 export const JOURNEY: JourneyStep[] = [
   {
     id: 'flint',
-    title: 'Strike the flint',
+    title: 'Your first quest',
     task: 'Log your first quest',
     reward: 'The title Kindler',
     tip: 'Pick something small enough to do even on a bad day. You can make it bigger later.',
   },
   {
     id: 'ember',
-    title: 'The Ember',
+    title: 'Come back',
     task: 'Come back and log on a second day',
     reward: 'A fire at your hero’s feet',
-    tip: 'Day two is where most journeys end. Showing up today matters more than how much you do.',
+    tip: 'A small version today matters more than doing a lot.',
   },
   {
     id: 'flame',
-    title: 'Feed the fire',
+    title: 'Keep going',
     task: 'Log on a third day',
     reward: 'The ember grows into a flame',
     tip: 'Rough day? Log the minimum version. It still counts, and it keeps the fire alive.',
   },
   {
     id: 'glimpse',
-    title: 'A glimpse',
+    title: 'A look ahead',
     task: 'Log on a fourth day',
     reward: 'A look at the legend piece you’re about to earn',
     tip: 'Tie each quest to something you already do: “after coffee”, “when I sit at my desk”.',
   },
   {
     id: 'oath',
-    title: 'The Oath',
+    title: 'Five days',
     task: 'Log on a fifth day',
     reward: 'Your first legend piece, and the title Firekeeper',
-    tip: 'Missed a day? Your streak shield covers it. The fire is lit. Now it’s yours to keep.',
+    tip: 'Missed a day? A streak shield covers it.',
   },
 ];
 

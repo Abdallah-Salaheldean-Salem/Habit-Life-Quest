@@ -130,7 +130,7 @@ export default function Campfire({
       {open && (
         <p className="mb-3 font-serif text-[13px] italic leading-snug text-orange-100/70">
           {prominent
-            ? 'Rest at the fire. Wind down, then bank the day with one line about what went right.'
+            ? 'Wind down, then write one line about what went well today.'
             : 'Set up your evening wind-down. Add one step for a single checkbox, or a few for a checklist. The reflection opens after 8 PM.'}
         </p>
       )}
@@ -254,7 +254,7 @@ export default function Campfire({
                   disabled={!text.trim()}
                   className="shrink-0 rounded-md border border-orange-400/40 bg-orange-500/15 px-3 py-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-orange-200 transition-all hover:bg-orange-500/25 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  Bank the day
+                  Save
                 </button>
               </div>
             </>

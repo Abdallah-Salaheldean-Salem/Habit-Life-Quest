@@ -37,7 +37,7 @@ describe('the starting fire', () => {
     expect(journeyState([e(ago(1)), e(TODAY)], TODAY).fire).toBe(1);
   });
 
-  it('the Oath is sworn on the fifth day; the card lingers a day, then retires', () => {
+  it('the fifth day finishes the Starting Fire; the card lingers a day, then retires', () => {
     const ledger = [4, 3, 2, 1, 0].map((n) => e(ago(n)));
     const j = journeyState(ledger, TODAY);
     expect(j).toMatchObject({ step: 5, oathDate: TODAY, show: true });

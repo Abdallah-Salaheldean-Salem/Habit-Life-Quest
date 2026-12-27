@@ -107,7 +107,7 @@ function MvdLoadout({ onLoadSet }: { onLoadSet: (drafts: QuestDraft[], label: st
       {open && (
         <div className="p-3 pt-0 space-y-2.5">
           <p className="font-mono text-[9px] text-slate-500 leading-relaxed">
-            A 15-minute imperfect task is a successful iteration; a 0-minute perfect one is a failed sprint. These six
+            Fifteen imperfect minutes count. A perfect plan you don’t start doesn’t. These six
             load as daily quests — each carries a cue and a never-zero minimum you can log on a hard day.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -456,7 +456,7 @@ function SpatialTree({
               target: 1,
               tier: 1,
               description:
-                'The root node — bad sleep quietly nerfs every stat. Fixed wake time daily (±30 min), no caffeine after 2 PM, morning daylight. Unlock: 30 days.',
+                'Start here: poor sleep makes everything else harder. Fixed wake time daily (±30 min), no caffeine after 2 PM, morning daylight. Unlock: 30 days.',
             })
           }
           title="Sleep 7–8h — the root node. Tap to add this quest."
@@ -584,7 +584,7 @@ export default function TaskSkillTree({
         <span className="text-[#d4af37]">no more than 3 at once</span>, never zero.
         <br />
         <span className="text-slate-600">
-          Grind order: Sleep → Read + Track money → Strength + Skill → Deep work + 5K → Ship + Earn → Bank + Publish →
+          Suggested order: Sleep → Read + Track money → Strength + Skill → Deep work + 5K → Ship + Earn → Bank + Publish →
           Certify + Invest → Teach + Apply.
         </span>
       </p>

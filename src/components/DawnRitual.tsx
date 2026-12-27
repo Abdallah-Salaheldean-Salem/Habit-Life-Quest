@@ -66,7 +66,7 @@ export default function DawnRitual({
           Dawn Ritual
         </span>
         <span className="hidden font-mono text-[9px] uppercase tracking-wider text-amber-400/50 sm:inline">
-          · set up your morning loadout
+          · set up a short morning checklist
         </span>
         <Plus className="ml-auto h-3.5 w-3.5 text-amber-400/70" />
       </button>
@@ -85,7 +85,7 @@ export default function DawnRitual({
       >
         <Sunrise className="h-3.5 w-3.5 shrink-0 text-amber-400" />
         <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
-          Dawn Buff active · +10% XP on every quest today
+          Morning done · +10% XP on today’s quests
         </span>
         <Pencil className="ml-auto h-3 w-3 shrink-0 text-amber-400/60" />
       </button>
@@ -147,7 +147,7 @@ export default function DawnRitual({
       {open && (
         <p className="mb-3 font-serif text-[13px] italic leading-snug text-amber-100/70">
           {quests.length === 0
-            ? 'Set up your morning loadout. Add one step for a single checkbox, or a few for a checklist.'
+            ? 'Set up a short morning checklist. Add one step for a single checkbox, or a few for a checklist.'
             : (
               <>
                 Build your momentum. Finish the ritual to earn a{' '}
@@ -243,7 +243,7 @@ export default function DawnRitual({
         <div className="mt-3 border-t border-amber-500/15 pt-2 text-center">
           {complete ? (
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-amber-300">
-              Ritual complete · Dawn Buff active (+10% XP)
+              Morning done · +10% XP on today’s quests
             </span>
           ) : (
             <span className="font-mono text-[10px] uppercase tracking-wider text-amber-400/60">

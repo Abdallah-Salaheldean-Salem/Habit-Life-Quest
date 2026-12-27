@@ -58,7 +58,7 @@ export default function JourneyCard({
             <Flame className="h-3 w-3" /> The Starting Fire · {done ? 'complete' : `step ${journey.step + 1} of 5`}
             {journey.step > 0 ? <span className="ml-1 rounded bg-orange-500/15 px-1 text-orange-200">{done ? 'Firekeeper' : 'Kindler'}</span> : null}
           </p>
-          <h3 className="mt-0.5 font-serif text-lg font-bold text-slate-100">{done ? 'The Oath is sworn' : current.title}</h3>
+          <h3 className="mt-0.5 font-serif text-lg font-bold text-slate-100">{done ? 'Five days done' : current.title}</h3>
 
           {/* five embers */}
           <ol className="mt-1.5 flex gap-1.5" aria-label="Journey steps">
@@ -82,7 +82,7 @@ export default function JourneyCard({
 
           {done ? (
             <p className="mt-2 font-serif text-[13px] italic leading-snug text-slate-300">
-              Five days lit. You are a <span className="not-italic font-bold text-orange-300">Firekeeper</span> now{grantName ? ` — and ${grantName} is yours.` : '.'}
+              Five days done. You are a <span className="not-italic font-bold text-orange-300">Firekeeper</span> now{grantName ? ` — and ${grantName} is yours.` : '.'}
             </p>
           ) : (
             <div className="mt-2 rounded-lg border border-white/5 bg-[#0d0d1c]/70 px-2.5 py-1.5">

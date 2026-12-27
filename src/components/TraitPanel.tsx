@@ -270,7 +270,7 @@ export default function TraitPanel(props: TraitPanelProps) {
 
       {traitGoals.length === 0 && !addOpen && (
         <p className="font-mono text-[10px] text-slate-600 leading-relaxed mt-2">
-          Nothing yet. A trait doesn't change by wanting it — you pick a facet, bind it to habits you already do, and let six weeks of repetition move the needle.
+          Nothing yet. Pick a trait, link it to two habits you already do, and check in every six weeks.
         </p>
       )}
 
