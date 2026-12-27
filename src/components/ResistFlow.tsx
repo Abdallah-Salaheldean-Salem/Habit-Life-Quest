@@ -16,16 +16,19 @@ import { SHADOW_SCENES, sceneFor } from '../data/shadowScenes';
 import FormStrip from './FormStrip';
 
 type Level = 1 | 2 | 3 | 4 | 5;
-type Step = 'pick' | 'fight' | 'after' | 'won' | 'lost';
+type Step = 'pick' | 'fight' | 'won' | 'lost';
 
 /** How long the shadow takes to drain (seconds). Urges usually crest well within this. */
 const FIGHT_SECONDS = 90;
 
 /**
  * RESIST — the moment of craving, as a fight. Built on the urge-surfing engine
- * (trigger events with intensity before/after): name the shadow, rate it, ride
- * the wave with the breathing pacer while the shadow drains, then log the
- * round honestly either way.
+ * (trigger events with intensity before/after). One tap starts the fight
+ * against the shadow fought last (or the one tapped in its lair), because a
+ * pause and an easy way out are what help mid-craving; choosing and rating
+ * can wait. "Change" picks another shadow. The first time, with no shadows
+ * yet, the player names one before the timer starts. Rating the urge after
+ * a win is optional.
  */
 export default function ResistFlow({
   shadows,
@@ -41,6 +44,7 @@ export default function ResistFlow({
   winXp = SURF_XP,
   onNewShadow,
   onWin,
+  onRateAfter,
   onLose,
   onClose,
 }: {
@@ -57,19 +61,23 @@ export default function ResistFlow({
   /** XP for a win, after Ward. */
   winXp?: number;
   onNewShadow: (name: string, scene: string) => string;
-  onWin: (debuffId: string, before: Level, after: Level) => void;
+  onWin: (debuffId: string, before: Level) => void;
+  /** Optional, after a win: how strong the urge is now. */
+  onRateAfter?: (debuffId: string, after: Level) => void;
   onLose: (debuffId: string, before: Level) => void;
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<Step>('pick');
-  const [shadowId, setShadowId] = useState<string | null>(initialShadowId ?? shadows[0]?.id ?? null);
+  // The shadow fought most recently, so a repeat urge is one tap away.
+  const lastFought = [...triggers].reverse().find((t) => shadows.some((s) => s.id === t.debuffId))?.debuffId;
+  const [shadowId, setShadowId] = useState<string | null>(initialShadowId ?? lastFought ?? shadows[0]?.id ?? null);
+  const [step, setStep] = useState<Step>(shadows.length > 0 ? 'fight' : 'pick');
   const [newName, setNewName] = useState('');
   const [newScene, setNewScene] = useState(SHADOW_SCENES[0].id);
   // PC: the big picture previews the form being pointed at in the picker.
   const [pointedScene, setPointedScene] = useState<string | null>(null);
   const [adding, setAdding] = useState(shadows.length === 0);
   const [before, setBefore] = useState<Level>(4);
-  const [after, setAfter] = useState<Level>(2);
+  const [after, setAfter] = useState<Level | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const [help, setHelp] = useState(false);
   const start = useRef(0);
@@ -114,7 +122,7 @@ export default function ResistFlow({
   };
 
   const win = () => {
-    onWin(shadowId!, before, after);
+    onWin(shadowId!, before);
     setStep('won');
     setTimeout(() => {
       burst(window.innerWidth / 2, window.innerHeight * 0.35, ['#fb923c', '#fde68a', '#f0abfc'], { count: 50, speed: 0.34, life: 1200, size: 2.6, up: true });
@@ -159,11 +167,9 @@ export default function ResistFlow({
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#050510]/90 backdrop-blur-sm sm:p-5" role="dialog" aria-modal="true" aria-labelledby="resist-title">
       <div id="resist" className="relative flex h-full w-full max-w-[760px] flex-col overflow-y-auto bg-[radial-gradient(circle_at_50%_30%,#1c0d26,#08080f_70%)] px-4 py-6 text-slate-200 sm:h-auto sm:max-h-[94vh] sm:rounded-3xl sm:border sm:border-[#3b1f45] sm:px-9 sm:py-7 lg:grid lg:h-[min(640px,calc(100vh-40px))] lg:max-h-none lg:max-w-[1040px] lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-2 lg:overflow-hidden lg:bg-[radial-gradient(circle_at_25%_45%,#1c0d26,#08080f_70%)] lg:px-10 lg:py-8">
-        {step !== 'fight' && (
-          <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 rounded p-2 text-slate-500 hover:text-slate-200 cursor-pointer">
-            <X className="h-4 w-4" />
-          </button>
-        )}
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 rounded p-2 text-slate-500 hover:text-slate-200 cursor-pointer">
+          <X className="h-4 w-4" />
+        </button>
 
         {step === 'pick' && layout(
           <>
@@ -204,7 +210,10 @@ export default function ResistFlow({
         {step === 'fight' && shadow && layout(
           <>
             <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Hold the line · {mmss}</p>
-            <p className="mt-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">{shadow.name}</p>
+            <p className="mt-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">
+              {shadow.name}
+              <button type="button" onClick={() => setStep('pick')} className="normal-case tracking-normal text-slate-500 underline hover:text-slate-200 cursor-pointer">Change</button>
+            </p>
             {bar(hp)}
           </>,
           <div className="relative mx-auto mt-3 w-full max-w-sm lg:mt-0 lg:aspect-[3/4] lg:h-full lg:max-h-[560px] lg:w-auto lg:max-w-none">
@@ -229,7 +238,7 @@ export default function ResistFlow({
             <div className="flex-1 lg:hidden" />
             <div className="mx-auto mt-4 flex w-full max-w-md items-center justify-between">
               <button type="button" onClick={lose} className="font-mono text-[11px] text-slate-500 underline cursor-pointer">It got me</button>
-              <button type="button" onClick={() => setStep('after')} className="rounded-lg bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-4 py-2.5 font-sans text-[11px] font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
+              <button type="button" onClick={win} className="rounded-lg bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-4 py-2.5 font-sans text-[11px] font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
                 The wave passed
               </button>
             </div>
@@ -249,19 +258,6 @@ export default function ResistFlow({
           </>,
         )}
 
-        {step === 'after' && layout(
-          <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-emerald-300">And now — how strong is it?</p>,
-          foe(after / 5, 'mx-auto mt-3 w-36 sm:w-44' + BIG),
-          <>
-            <p className="mt-1 lg:mt-4 text-center font-serif text-sm italic text-slate-400">Notice the drop. That drop is the skill growing.</p>
-            <div className="mt-3">{levels(after, setAfter, 'Urge strength now')}</div>
-            <div className="flex-1 lg:hidden" />
-            <button type="button" onClick={win} className="mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
-              I rode it out
-            </button>
-          </>,
-        )}
-
         {step === 'won' && shadow && record && layout(
           <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-[#d4af37]">Shadow beaten</p>,
           <div className="mt-2 flex items-end justify-center gap-6 lg:mt-0">
@@ -271,8 +267,14 @@ export default function ResistFlow({
           <>
             <h2 className="mt-1 lg:mt-4 text-center font-serif text-xl font-bold tracking-wide text-orange-400 sm:text-2xl">+{winXp} XP · Willpower +1</h2>
             <p className="mt-1 text-center font-serif text-sm italic text-slate-300">
-              You’ve beaten <b className="not-italic">{shadow.name}</b> {record.wins} {record.wins === 1 ? 'time' : 'times'}. {before > after ? `It dropped from ${before} to ${after} tonight.` : 'It gets weaker every time.'}
+              You’ve beaten <b className="not-italic">{shadow.name}</b> {record.wins} {record.wins === 1 ? 'time' : 'times'}. It gets weaker every time.
             </p>
+            {onRateAfter && (
+              <div className="mx-auto mt-3 w-full max-w-md">
+                <p className="mb-1.5 text-center font-mono text-[9px] tracking-widest text-slate-500">{after ? 'SAVED · URGE STRENGTH NOW' : 'HOW STRONG IS IT NOW? · OPTIONAL'}</p>
+                {levels(after ?? 0 as Level, (l) => { setAfter(l); onRateAfter(shadowId!, l); }, 'Urge strength now')}
+              </div>
+            )}
             <div className="mx-auto mt-3 grid w-full max-w-lg gap-2 sm:grid-cols-2">
               <div className="rounded-lg border border-white/10 bg-[#11111f] px-3 py-2">
                 <p className="font-mono text-[9px] tracking-widest text-slate-500">URGE STRENGTH AFTER EACH FIGHT</p>
