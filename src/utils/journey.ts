@@ -28,7 +28,7 @@ export const JOURNEY: JourneyStep[] = [
     title: 'Strike the flint',
     task: 'Log your first quest',
     reward: 'The title Kindler',
-    tip: 'Start smaller than feels worthy. A habit you do on a bad day beats a perfect one you skip.',
+    tip: 'Pick something small enough to do even on a bad day. You can make it bigger later.',
   },
   {
     id: 'ember',
