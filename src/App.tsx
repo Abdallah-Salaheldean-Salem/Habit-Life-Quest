@@ -86,7 +86,7 @@ import BuddyCard from './components/BuddyCard';
 import ShadowLairs, { ReplacementPlan } from './components/ShadowLairs';
 import PactsCard from './components/PactsCard';
 import IdentityCard from './components/IdentityCard';
-import { willpower as countWillpower, SURF_XP, HONEST_XP, identityOf, identityVotes, graduationReady, nextDifficulty } from './utils/cure';
+import { willpower as countWillpower, SURF_XP, HONEST_XP, pactDue, identityOf, identityVotes, graduationReady, nextDifficulty } from './utils/cure';
 import { needsMedicalNotice } from './utils/safety';
 import ArmoryCard, { gearOf } from './components/ArmoryCard';
 import RenownCard from './components/RenownCard';
@@ -1417,9 +1417,19 @@ export default function App() {
     return d.id;
   };
 
-  const resistWin = (debuffId: string, before: 1 | 2 | 3 | 4 | 5, after: 1 | 2 | 3 | 4 | 5) => {
-    handleAddTrigger({ debuffId, at: currentMockDate, place: '', mood: '', precededBy: 'urge', acted: false, intensity: before, intensityAfter: after });
+  const resistWin = (debuffId: string, before: 1 | 2 | 3 | 4 | 5) => {
+    handleAddTrigger({ debuffId, at: currentMockDate, place: '', mood: '', precededBy: 'urge', acted: false, intensity: before });
     grantDebuffXp(wardBonus(SURF_XP, boons.ward), 'Urge surfed');
+  };
+  // Optional, after a win: how strong the urge is now (charts the drop).
+  const resistRateAfter = (debuffId: string, after: 1 | 2 | 3 | 4 | 5) => {
+    setTriggerEvents((prev) => {
+      const i = prev.map((t) => t.debuffId === debuffId && !t.acted && t.precededBy === 'urge').lastIndexOf(true);
+      if (i < 0) return prev;
+      const next = [...prev];
+      next[i] = { ...next[i], intensityAfter: after };
+      return next;
+    });
   };
 
   // A lost round: logged honestly like a lapse — the clean run restarts, but
@@ -3195,6 +3205,46 @@ export default function App() {
     <JourneyCard journey={journey} legend={legend} grantTrack={grantTrack} userClass={userClass} heroLook={heroLook} />
   ) : null;
   // The day's tools, in pieces so phones can put the live ritual on top.
+  // ---- Glance strip: the tiles under the greeting show what the player set
+  // themselves to track (the ghost duel and their pacts), each opening its card.
+  const jumpTo = (tab: 'quests' | 'character' | 'growth', selector: string) => {
+    setMainTab(tab);
+    setTimeout(() => {
+      const el = [...document.querySelectorAll<HTMLElement>(selector)].find((e) => e.offsetParent !== null);
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+  };
+  type GlanceTile = { label: string; value: string; note: string; good?: boolean; warn?: boolean; phoneValue?: string; phoneNote?: string; phoneLabel?: string; pcOnly?: boolean; onClick?: () => void; testId?: string; title?: string };
+  const thisVow = armory.vows?.[getMonday(currentMockDate)];
+  const glanceDuel: GlanceTile = (() => {
+    const days = thisVow === 'defensive';
+    const me = days ? live.me.days : live.me.xp;
+    const ghost = days ? live.ghost.days : live.ghost.xp;
+    const unit = days ? (Math.abs(me - ghost) === 1 ? ' day' : ' days') : ' XP';
+    const diff = me - ghost;
+    const fresh = live.me.xp === 0 && live.ghost.xp === 0;
+    return {
+      label: 'Ghost duel',
+      value: fresh ? '—' : `${me} vs ${ghost}${days ? ' days' : ''}`,
+      phoneValue: fresh ? '—' : diff === 0 ? 'Level' : `${diff > 0 ? '+' : '−'}${Math.abs(diff)}${unit}`,
+      note: fresh ? 'Starts with your first quest' : live.leading ? 'Ahead of last week' : thisVow === 'aggressive' && diff > 0 ? 'Need 10% more to win' : 'Last week leads',
+      phoneNote: fresh ? 'Log a quest' : live.leading ? 'You lead' : 'Ghost leads',
+      good: !fresh && live.leading,
+      onClick: () => jumpTo('character', '#renown-card'),
+      testId: 'glance-duel',
+      title: 'This week against your own last week, up to the same day',
+    };
+  })();
+  const glancePacts: GlanceTile = (() => {
+    const dailies = quests.filter((q) => q.active && q.type === 'daily');
+    const withPacts = dailies.filter((q) => q.pact);
+    const due = withPacts.filter((q) => pactDue(q, ledger, currentMockDate));
+    const open = () => jumpTo('quests', '#pacts');
+    if (due.length) return { label: 'Pact due', value: due.length === 1 ? '1 due' : `${due.length} due`, note: `You owe ${due[0].pact!.owe}`, phoneNote: due[0].pact!.owe.replace(/^./, (c) => c.toUpperCase()), warn: true, onClick: open, testId: 'glance-pacts' };
+    if (withPacts.length) return { label: 'Pacts', value: 'All clear', note: `${withPacts.length} active`, phoneValue: 'Clear', onClick: open, testId: 'glance-pacts' };
+    return { label: 'Pacts', value: 'None yet', phoneValue: 'None', note: dailies.length ? 'Make one with yourself' : 'Add a daily quest first', phoneNote: dailies.length ? 'Make one' : 'Add a daily', onClick: dailies.length ? open : undefined, testId: 'glance-pacts' };
+  })();
+
   const pactsEl = hasCreatedCharacter ? <PactsCard quests={quests} ledger={ledger} today={currentMockDate} onSetPact={setQuestPact} onPay={payPact} /> : null;
   const dawnEl = (
     <DawnRitual key="dawn" quests={dawnQuests} ledger={ledger} currentDate={currentMockDate} phase={dayPhase} userClass={userClass} isLoggedToday={isLoggedToday} onToggle={handleToggleCheckCircle} onAddStep={(t, st) => handleAddRitualStep('dawn', t, st)} onDeleteStep={handleDeleteQuest} />
@@ -3734,23 +3784,32 @@ export default function App() {
               <div data-tour="stats" className={`mt-4 grid grid-cols-3 gap-2 lg:mt-5 lg:gap-3 ${mainTab === 'quests' ? 'lg:grid-cols-4' : ''}`}>
                 {(mainTab === 'quests'
                   ? [
-                      { label: 'Total XP', value: totalXp.toLocaleString(), note: xpLast7Days > 0 ? `+${xpLast7Days} this week` : '', good: xpTrend >= 0 },
                       { label: 'Day streak', value: String(appWideStreak), note: shields.bank > 0 ? `${shields.bank} shield${shields.bank > 1 ? 's' : ''} ready` : '', phoneNote: shields.bank > 0 ? `${shields.bank} shield${shields.bank > 1 ? 's' : ''}` : '' },
-                      { label: 'Quests cleared', value: totalCleared.toLocaleString(), note: '', pcOnly: true },
-                      { label: 'Focus today', value: formatMinutes(focusToday), note: focusToday > 0 ? '' : 'Start one from any quest', phoneNote: focusToday > 0 ? '' : 'Tap a quest' },
+                      glanceDuel,
+                      glancePacts,
+                      { label: 'Focus today', value: formatMinutes(focusToday), note: focusToday > 0 ? '' : 'Start one from any quest', pcOnly: true },
                     ]
                   : [
                       { label: 'Willpower', value: String(countWillpower(triggerEvents)), note: '' },
                       { label: 'Urges resisted today', phoneLabel: 'Today', value: String(cuesResistedToday), note: '' },
                       { label: 'Resist streak', phoneLabel: 'Streak', value: `${resistStreak} ${resistStreak === 1 ? 'day' : 'days'}`, note: '' },
                     ]
-                ).map((k: { label: string; value: string; note: string; good?: boolean; phoneNote?: string; phoneLabel?: string; pcOnly?: boolean }) => (
-                  <div key={k.label} className={`min-w-0 rounded-xl border border-white/[0.07] bg-[#12121e] px-3 py-2.5 lg:px-4 lg:py-3.5 ${k.pcOnly ? 'hidden lg:block' : ''}`}>
-                    <p className="truncate text-[12px] lg:text-[12.5px] font-medium text-slate-400">{isDesktop ? k.label : k.phoneLabel ?? k.label}</p>
-                    <p className="mt-0.5 lg:mt-1 whitespace-nowrap text-[19px] lg:text-[24px] font-semibold leading-tight tabular-nums tracking-[-0.01em] text-slate-50">{k.value}</p>
-                    <p className={`mt-0.5 min-h-[16px] lg:min-h-[18px] truncate text-[11.5px] lg:text-[12px] font-medium ${k.good ? 'text-emerald-300' : 'text-slate-500'}`}>{isDesktop ? k.note : k.phoneNote ?? k.note}</p>
-                  </div>
-                ))}
+                ).map((k: GlanceTile) => {
+                  const body = (
+                    <>
+                      <p className={`truncate text-[12px] lg:text-[12.5px] font-medium ${k.warn ? 'text-orange-200' : 'text-slate-400'}`}>{isDesktop ? k.label : k.phoneLabel ?? k.label}</p>
+                      <p className="mt-0.5 lg:mt-1 whitespace-nowrap text-[19px] lg:text-[24px] font-semibold leading-tight tabular-nums tracking-[-0.01em] text-slate-50">{isDesktop ? k.value : k.phoneValue ?? k.value}</p>
+                      <p className={`mt-0.5 min-h-[16px] lg:min-h-[18px] truncate text-[11.5px] lg:text-[12px] font-medium ${k.warn ? 'text-orange-300' : k.good ? 'text-emerald-300' : 'text-slate-500'}`}>{isDesktop ? k.note : k.phoneNote ?? k.note}</p>
+                    </>
+                  );
+                  const cls = `min-w-0 rounded-xl border px-3 py-2.5 lg:px-4 lg:py-3.5 ${k.warn ? 'border-orange-400/40 bg-[#1a120b]' : 'border-white/[0.07] bg-[#12121e]'} ${k.pcOnly ? 'hidden lg:block' : ''}`;
+                  return k.onClick ? (
+                    <button key={k.label} type="button" onClick={k.onClick} data-testid={k.testId} title={k.title}
+                      className={`${cls} text-left transition hover:border-white/15 cursor-pointer`}>{body}</button>
+                  ) : (
+                    <div key={k.label} className={cls}>{body}</div>
+                  );
+                })}
               </div>
             </div>
             </div>
@@ -3776,7 +3835,7 @@ export default function App() {
                 </p>
                 <h1 className="truncate font-serif text-[28px] lg:text-[40px] font-semibold leading-[1.05] tracking-[-0.01em] text-slate-50">{userName}</h1>
                 <p className="mt-1 text-[13px] lg:text-[14px] text-slate-400">
-                  {characterTitle} · {appWideStreak}-day streak{isDesktop ? ` · ${unlockedAchievementsCount} of ${ACHIEVEMENTS.length} achievements` : ''}
+                  {characterTitle} · {appWideStreak}-day streak · {totalXp.toLocaleString()} XP{isDesktop ? ` · ${totalCleared.toLocaleString()} quests cleared · ${unlockedAchievementsCount} of ${ACHIEVEMENTS.length} achievements` : ''}
                 </p>
                 <div className="mt-3 lg:mt-5 max-w-[440px]">
                   <div className="mb-1.5 flex justify-between text-[13px]">
@@ -4643,6 +4702,7 @@ export default function App() {
             winXp={wardBonus(SURF_XP, boons.ward)}
             onNewShadow={quickAddShadow}
             onWin={resistWin}
+            onRateAfter={resistRateAfter}
             onLose={resistLose}
             onClose={() => setResist(null)}
           />

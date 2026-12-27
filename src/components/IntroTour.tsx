@@ -72,7 +72,7 @@ export function tourSteps(name: string, cls: UserClass): TourStep[] {
     { id: 'season', section: Q, tab: 'quests', target: '[data-tour="season"]', title: 'Season Loadout',
       body: 'A ready-made set of quests for a 12-week focus.' },
     { id: 'ledger', section: Q, tab: 'quests', target: '[data-tour="stats"], #ledger-stats-panel', title: 'Your ledger',
-      body: 'Total XP, your day streak and today’s focus time at a glance.' },
+      body: 'Your streak and what you’re tracking, at a glance. On the new design, tap a tile to open it.' },
 
     { id: 'tab-growth', section: G, tab: 'growth', target: '[data-tour="tab-growth"]', title: 'Growth: what you want less of',
       body: 'Habits to break and the person you are growing into.' },
