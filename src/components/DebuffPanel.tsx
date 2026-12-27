@@ -315,11 +315,11 @@ function UrgeSurfer({
           </div>
           <p className="font-mono text-lg text-slate-300 tabular-nums mt-1">{mmss}</p>
           <p className="font-serif italic text-[12px] text-slate-400 mt-1.5 leading-relaxed max-w-[15rem]">
-            The urge is a wave. It rises, crests, and falls on its own — you don't have to do anything but let it.
+            Urges usually peak and fade within a few minutes. Just watch it and breathe.
           </p>
           <button type="button" onClick={() => setPhase('after')}
             className="mt-3 w-full border border-emerald-500/40 hover:bg-emerald-500/10 text-emerald-300 font-mono text-[9px] font-bold uppercase tracking-wider py-1.5 rounded">
-            The wave has passed
+            It passed
           </button>
         </div>
       )}
@@ -327,7 +327,7 @@ function UrgeSurfer({
       {phase === 'after' && (
         <>
           <p className="font-serif text-[13px] text-slate-200">And now — how strong is it?</p>
-          <p className="font-mono text-[9px] text-slate-500 mt-0.5 mb-2.5">Notice the difference. That drop is the skill growing.</p>
+          <div className="mb-2.5" />
           <div className="flex items-center justify-between gap-2">
             <IntensityDots value={after} onChange={setAfter} />
             <button type="button" onClick={() => onComplete(before, after)}
@@ -420,7 +420,7 @@ function ActiveCard({
     setSurfing(false);
     grantXp(50, 'Urge surfed');
     const dropped = before - after;
-    showToast(dropped > 0 ? `You rode it out — it fell ${dropped} point${dropped > 1 ? 's' : ''}. +50 XP.` : 'You rode it out. +50 XP — urges peak and pass.');
+    showToast(dropped > 0 ? `It passed — it fell ${dropped} point${dropped > 1 ? 's' : ''}. +50 XP.` : 'It passed. +50 XP.');
   };
 
   const confirmLapse = () => {
@@ -436,7 +436,7 @@ function ActiveCard({
   const quickResist = () => {
     onAddTrigger({ debuffId: debuff.id, at: currentDate, place: '', mood: '', precededBy: 'cue', acted: false, intensity: 3 });
     grantXp(RESIST_XP, 'Cue resisted');
-    showToast(`Cue resisted. +${RESIST_XP} XP — that's the rep that rewires it.`);
+    showToast(`Cue resisted. +${RESIST_XP} XP.`);
   };
 
   return (
@@ -642,7 +642,7 @@ export default function DebuffPanel(props: DebuffPanelProps) {
 
       {debuffs.length === 0 && !addOpen && (
         <p className="font-mono text-[10px] text-slate-600 leading-relaxed">
-          Nothing here. A debuff is a behavior that’s automatic and doing a job — you map it before you fight it.
+          Nothing here yet. Add a habit you want to stop and log when it happens for two weeks before changing it.
         </p>
       )}
 

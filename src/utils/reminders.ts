@@ -35,19 +35,19 @@ export const REMINDER_META: Record<ReminderKey, { label: string; hint: string; t
     label: 'Dawn Ritual',
     hint: 'A morning nudge to start your loadout.',
     title: '☀ Dawn Ritual',
-    body: 'Start your day — finish the ritual for a +10% XP buff.',
+    body: 'Your morning checklist is ready.',
   },
   campfire: {
     label: 'Campfire',
     hint: 'An evening nudge to wind down and bank the day.',
     title: '🔥 The Campfire',
-    body: 'Wind down and bank your day with one win.',
+    body: 'Time to wind down: one line about today.',
   },
   daily: {
     label: 'Daily check-in',
     hint: 'A general reminder to clear your quests.',
     title: 'Habit Quest',
-    body: 'Your quests are waiting. Keep the streak alive.',
+    body: 'A reminder for today’s quests.',
   },
   weekly: {
     label: 'Weekly recap',

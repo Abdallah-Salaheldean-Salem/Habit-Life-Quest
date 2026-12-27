@@ -1330,7 +1330,7 @@ export default function App() {
         kind: 'friction',
       };
       setLedger([...ledger.filter((e) => e.id !== xpId), entry]);
-      showToast(`Environment changed — +${FRICTION_XP} XP. A change beats a day of resisting.`);
+      showToast(`Change logged. +${FRICTION_XP} XP.`);
     } else {
       setLedger(ledger.filter((e) => e.id !== xpId));
     }
@@ -1461,18 +1461,18 @@ export default function App() {
     if (p.makeQuest) {
       handleAddQuest({ title: p.swap.title, stat: p.swap.stat, difficulty: 'easy', type: 'daily', target: 1, intention: { cue: p.cue, location: 'wherever it hits', minVersion: p.swap.min } });
     } else {
-      showToast(`Trap set for "${p.name}". Fight it with Resist when it strikes.`);
+      showToast(`Plan saved for "${p.name}". Tap Resist when the urge hits.`);
     }
   };
 
   const setQuestPact = (questId: string, pact: Quest['pact']) => {
     setQuests((qs) => qs.map((q) => (q.id === questId ? { ...q, pact } : q)));
-    if (pact) showToast('Pact signed. Your words, your rule.');
+    if (pact) showToast('Pact saved.');
   };
   const payPact = (questId: string) => {
     setQuests((qs) => qs.map((q) => (q.id === questId && q.pact ? { ...q, pact: { ...q.pact, paidOn: currentMockDate } } : q)));
-    grantDebuffXp(15, 'Pact honoured');
-    showToast('Pact honoured. +15 XP — the slate is clean.');
+    grantDebuffXp(15, 'Pact paid');
+    showToast('Pact paid. +15 XP.');
   };
 
   // ---------------------------------------------------------
@@ -1505,7 +1505,7 @@ export default function App() {
     };
     setTraitGoals((prev) => [...prev, g]);
     grantTraitXp(25, `Trait goal: ${facet}`);
-    showToast(`Forging ${facet}. Rehearse it — the first check-in is six weeks out.`);
+    showToast(`Trait goal set: ${facet}. First check-in in six weeks.`);
   };
 
   const handleUpdateTraitGoal = (id: string, patch: Partial<TraitGoal>) => {
@@ -1521,7 +1521,7 @@ export default function App() {
     const c: TraitCheckin = { id: uid('tc'), at: currentMockDate, score };
     setTraitGoals((prev) => prev.map((g) => (g.id === goalId ? { ...g, checkins: [...g.checkins, c] } : g)));
     grantTraitXp(40, 'Six-week trait check-in');
-    showToast('Check-in logged. Slow change is still change. +40 XP.');
+    showToast('Check-in logged. +40 XP.');
   };
 
   const renderFrictionSection = (q: Quest) => {
@@ -1641,7 +1641,7 @@ export default function App() {
         q.type === 'weekly'
           ? 'Mastered — four weeks on target.'
           : q.type === 'milestone'
-          ? 'Milestone conquered.'
+          ? 'Milestone done.'
           : 'Mastered — thirty days of consistency.';
       setMastery({ title: q.title, subtitle });
       playSfx('mastery');
@@ -1811,7 +1811,7 @@ export default function App() {
   // Generate dynamic caption
   const generateBalanceCaption = () => {
     if (timeframeTotalXp === 0) {
-      return 'No quests logged in this timeframe. Set forth on your habits to trace your aura!';
+      return 'Nothing logged in this period yet.';
     }
 
     const effortArray = (Object.keys(timeframeEffort) as StatType[]).map((s) => ({
@@ -2121,7 +2121,7 @@ export default function App() {
       kind: 'reflection',
     };
     setLedger([...ledger.filter((e) => e.id !== id), entry]);
-    showToast(`Day banked — +${REFLECTION_XP} ${STATS[stat].name} XP. Rest well.`);
+    showToast(`Saved. +${REFLECTION_XP} ${STATS[stat].name} XP.`);
   };
 
   // Add a new quest (skips an exact-title duplicate that's already on the board)
@@ -2340,7 +2340,7 @@ export default function App() {
         }),
       ),
     );
-    showToast(`Welcome, ${name} the ${CLASSES[creationClass].name}! Your quest begins.`);
+    showToast(`Welcome, ${name}.`);
     // A short introduction first; the full tour is the player's choice at its end.
     try { localStorage.setItem(INTRO_KEY, 'pending'); } catch { /* still show it this time */ }
     setIntro(true);
@@ -2487,7 +2487,7 @@ export default function App() {
               </h1>
             </div>
             <p className="font-serif text-sm md:text-base italic text-slate-400 leading-relaxed max-w-xl mx-auto">
-              Your habits are quests. Clearing them earns XP. Keep at it and the character on the page becomes a record of the one at the keyboard.
+              Track your habits, earn XP, and watch your character grow with you.
             </p>
           </div>
 
@@ -2659,8 +2659,8 @@ export default function App() {
 
         {/* Footer */}
         <footer className="text-center border-t border-white/5 pt-6 font-mono text-[9px] text-slate-600 uppercase select-none">
-          <p>Every shaded day holds the memory of your discipline.</p>
-          <p className="mt-1 text-[8px] text-slate-700">Habit Quest © 2026 · Local-First RPG Ledger System</p>
+          <p>Each shaded day is a day you logged.</p>
+          <p className="mt-1 text-[8px] text-slate-700">Habit Quest · your data stays on this device unless you turn on sync</p>
         </footer>
       </div>
     );
@@ -3532,12 +3532,12 @@ export default function App() {
                           } else {
                             setSyncEmail(null);
                             setSyncPw('');
-                            showToast('Offline mode active. Connection severed.');
+                            showToast('Signed out. Your data stays on this device.');
                           }
                         }}
                         className="flex-1 bg-[#1a1a2e] border border-white/10 hover:border-rose-500/30 text-rose-400 font-mono text-[9px] uppercase tracking-wider py-1.5 rounded cursor-pointer transition-all"
                       >
-                        Sever
+                        Sign out
                       </button>
                     </div>
                   </div>
@@ -4234,7 +4234,7 @@ export default function App() {
                     <span className="hidden lg:inline">{questViewMode === 'list' ? 'Quest log' : questViewMode === 'paths' ? 'My paths' : 'Skill tree'}</span>
                   </h2>
                   <p className="font-mono text-[9px] text-slate-500 uppercase mt-0.5 lg:hidden">
-                    {questViewMode === 'list' ? 'Your Current Habits and Milestones' : questViewMode === 'paths' ? 'Skill Trees Forged by Your Hand' : 'Path of Progression'}
+                    {questViewMode === 'list' ? 'Your quests' : questViewMode === 'paths' ? 'Your paths' : 'Path of Progression'}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 sm:gap-3 flex-wrap sm:justify-end">
@@ -4374,7 +4374,7 @@ export default function App() {
                 </div>
 
                 {daytimeDailies.length === 0 ? (
-                  <p className="font-mono text-[10px] text-slate-600 py-2">No standing daily quests. Click "+ Add a Quest" to establish one!</p>
+                  <p className="font-mono text-[10px] text-slate-600 py-2">No daily quests yet. Add one with +.</p>
                 ) : (
                   <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {daytimeDailies.map((q) => {
@@ -4402,7 +4402,7 @@ export default function App() {
                 </div>
 
                 {activeWeeklies.length === 0 ? (
-                  <p className="font-mono text-[10px] text-slate-600 py-2">No standing weekly quests. Click "+ Add a Quest" to establish one!</p>
+                  <p className="font-mono text-[10px] text-slate-600 py-2">No weekly quests yet. Add one with +.</p>
                 ) : (
                   <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {activeWeeklies.map((q) => {
@@ -4442,7 +4442,7 @@ export default function App() {
                 </div>
 
                 {activeMilestones.length === 0 ? (
-                  <p className="font-mono text-[10px] text-slate-600 py-2">No standing milestone quests. Click "+ Add a Quest" to declare a grand task!</p>
+                  <p className="font-mono text-[10px] text-slate-600 py-2">No milestones yet. Add one with +.</p>
                 ) : (
                   <div className={classic ? 'space-y-3' : 'overflow-hidden rounded-[14px] border border-white/[0.07] divide-y divide-white/[0.07] lg:overflow-visible lg:rounded-none lg:border-0 lg:divide-white/[0.06]'}>
                     {activeMilestones.map((q) => {
@@ -4602,8 +4602,8 @@ export default function App() {
 
       {/* FOOTER CODA */}
       <footer className="mt-16 text-center border-t border-white/5 pt-6 font-mono text-[9px] text-slate-600 uppercase select-none">
-        <p>Every shaded day holds the memory of your discipline.</p>
-        <p className="mt-1 text-[8px] text-slate-700">Habit Quest © 2026 · Local-First RPG Ledger System</p>
+        <p>Each shaded day is a day you logged.</p>
+        <p className="mt-1 text-[8px] text-slate-700">Habit Quest · your data stays on this device unless you turn on sync</p>
       </footer>
 
       {/* ADD QUEST OVERLAY MODAL — mounted only while open so its chunk is lazy */}

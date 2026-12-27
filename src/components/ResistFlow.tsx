@@ -173,7 +173,7 @@ export default function ResistFlow({
 
         {step === 'pick' && layout(
           <>
-            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">An urge hit. Name the shadow.</p>
+            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Which urge is it?</p>
             <div className="mt-3 flex flex-wrap justify-center gap-1.5">
               {shadows.map((s) => (
                 <button key={s.id} type="button" onClick={() => { setShadowId(s.id); setAdding(false); }}
@@ -201,15 +201,14 @@ export default function ResistFlow({
             <div className="flex-1 lg:hidden" />
             <button type="button" onClick={begin} disabled={adding ? !newName.trim() : !shadowId}
               className="mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] disabled:opacity-40 cursor-pointer">
-              Stand your ground
+              Start the timer
             </button>
-            <p className="mt-2 text-center font-serif text-xs italic text-slate-500">No shame either way. Just honest.</p>
           </>,
         )}
 
         {step === 'fight' && shadow && layout(
           <>
-            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Hold the line · {mmss}</p>
+            <p id="resist-title" className="text-center font-mono text-[11px] font-bold uppercase tracking-[0.18em] text-fuchsia-300">Breathe · {mmss}</p>
             <p className="mt-2 flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-fuchsia-300">
               {shadow.name}
               <button type="button" onClick={() => setStep('pick')} className="normal-case tracking-normal text-slate-500 underline hover:text-slate-200 cursor-pointer">Change</button>
@@ -225,7 +224,7 @@ export default function ResistFlow({
               <ClassHero cls={userClass} look={heroLook} tiers={tiers} gear={gear} bust backdrop={false} className="absolute bottom-3 left-3 h-10 w-10 rounded-full border border-[#d4af37]/50 bg-[#0c0c1b]" title="Your hero" />
           </div>,
           <>
-            <p className="mx-auto mt-2 max-w-md lg:mt-4 text-center font-serif text-sm italic text-slate-300">The urge is a wave. It rises, crests, and falls on its own.</p>
+            <p className="mx-auto mt-2 max-w-md lg:mt-4 text-center font-serif text-sm italic text-slate-300">Urges usually peak and fade within a few minutes.</p>
             <div className="mx-auto mt-3 w-full max-w-md rounded-xl border border-emerald-500/30 bg-[#0d1f19] px-3.5 py-2.5">
               <p className="font-mono text-[9px] font-bold tracking-[0.14em] text-emerald-400">YOUR SWAP</p>
               <p className="mt-0.5 text-sm font-semibold">{shadow.replacement || 'Walk to the window. Drink a glass of water.'}</p>
@@ -237,9 +236,9 @@ export default function ResistFlow({
             )}
             <div className="flex-1 lg:hidden" />
             <div className="mx-auto mt-4 flex w-full max-w-md items-center justify-between">
-              <button type="button" onClick={lose} className="font-mono text-[11px] text-slate-500 underline cursor-pointer">It got me</button>
+              <button type="button" onClick={lose} className="font-mono text-[11px] text-slate-500 underline cursor-pointer">Not this time</button>
               <button type="button" onClick={win} className="rounded-lg bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-4 py-2.5 font-sans text-[11px] font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
-                The wave passed
+                It passed
               </button>
             </div>
             <button type="button" onClick={() => setHelp((v) => !v)} className="mt-3 text-center text-[11px] text-slate-500 cursor-pointer">
@@ -278,7 +277,7 @@ export default function ResistFlow({
             <div className="mx-auto mt-3 grid w-full max-w-lg gap-2 sm:grid-cols-2">
               <div className="rounded-lg border border-white/10 bg-[#11111f] px-3 py-2">
                 <p className="font-mono text-[9px] tracking-widest text-slate-500">URGE STRENGTH AFTER EACH FIGHT</p>
-                {record.recent.length < 2 && <p className="mt-2 font-serif text-xs italic text-slate-400">Your first ride. The line fills in as you fight — watch it fall.</p>}
+                {record.recent.length < 2 && <p className="mt-2 font-serif text-xs italic text-slate-400">Rate the urge after each win and this chart fills in.</p>}
                 <svg viewBox="0 0 200 40" className={`mt-1 w-full ${record.recent.length > 1 ? 'h-10' : 'h-0'}`} aria-hidden="true">
                   {record.recent.length > 1 && (
                     <polyline fill="none" stroke="#34d399" strokeWidth="2"
@@ -294,7 +293,7 @@ export default function ResistFlow({
             </div>
             <div className="flex-1 lg:hidden" />
             <button type="button" onClick={onClose} className="mx-auto mt-5 rounded-xl bg-gradient-to-r from-[#aa7c11] to-[#d4af37] px-6 py-3 font-sans text-xs font-bold uppercase tracking-widest text-[#050510] cursor-pointer">
-              Back to the quest
+              Done
             </button>
           </>,
         )}
@@ -304,7 +303,7 @@ export default function ResistFlow({
           foe(record.strength, 'mx-auto mt-3 w-36 sm:w-44' + BIG),
           <>
             <p className="mx-auto mt-2 lg:mt-4 max-w-md text-center font-serif text-sm italic text-slate-300">
-              That’s one round, not the fight. Your {record.wins} {record.wins === 1 ? 'win stays' : 'wins stay'} — they’re never wiped.
+              Logged. Your {record.wins} {record.wins === 1 ? 'win still counts' : 'wins still count'}.
             </p>
             {shadow.lapsePlan && (
               <div className="mx-auto mt-3 w-full max-w-md rounded-xl border border-orange-400/30 bg-[#1a0f0a] px-3.5 py-2.5">
@@ -315,7 +314,7 @@ export default function ResistFlow({
             <p className="mt-3 text-center font-mono text-[10px] uppercase tracking-widest text-emerald-300">+{HONEST_XP} XP for logging it honestly</p>
             <div className="flex-1 lg:hidden" />
             <button type="button" onClick={onClose} className="mx-auto mt-5 rounded-xl border border-white/15 px-6 py-3 font-sans text-xs font-bold uppercase tracking-widest text-slate-200 cursor-pointer">
-              Back to the quest
+              Done
             </button>
           </>,
         )}

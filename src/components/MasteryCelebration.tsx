@@ -90,7 +90,7 @@ export default function MasteryCelebration({ title, subtitle, onDone }: MasteryC
         </h2>
         <p className="font-sans text-xs text-slate-400 mt-2 leading-relaxed">{subtitle}</p>
         <p className="font-serif text-[11px] italic text-slate-500 mt-4">
-          It stops counting against your active limit — slot in the next node.
+          It no longer counts toward your limit of 3, so you can add another.
         </p>
         <p className="font-mono text-[8px] text-slate-600 uppercase tracking-widest mt-4">Tap to continue</p>
       </motion.div>

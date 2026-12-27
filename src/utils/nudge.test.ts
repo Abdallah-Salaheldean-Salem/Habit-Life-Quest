@@ -30,7 +30,7 @@ describe('almost-unlocked nudge', () => {
   it('a new player is nudged toward the next Starting Fire step', () => {
     const n = buildNudge(journeyState(run(1), TODAY), null, null)!;
     expect(n).toMatchObject({ journey: true, near: 1 });
-    expect(n.line).toBe('Day 2 of your Starting Fire: The Ember');
+    expect(n.line).toBe('Day 2 of your Starting Fire: Come back');
     expect(n.detail).toMatch(/a fire at your hero’s feet/);
   });
 
@@ -68,8 +68,8 @@ describe('the reminder uses the nudge', () => {
   });
 
   it('always names a Starting Fire step', () => {
-    const m = buildMessage('daily', save({ line: 'Day 2 of your Starting Fire: The Ember', detail: 'One quest today earns it.', near: 1, journey: true }, run(1)), TODAY)!;
-    expect(m).toMatchObject({ title: '🔥 Day 2 of your Starting Fire: The Ember', body: 'One quest today earns it.' });
+    const m = buildMessage('daily', save({ line: 'Day 2 of your Starting Fire: Come back', detail: 'One quest today earns it.', near: 1, journey: true }, run(1)), TODAY)!;
+    expect(m).toMatchObject({ title: '🔥 Day 2 of your Starting Fire: Come back', body: 'One quest today earns it.' });
   });
 
   it('stays quiet once you have logged today, and a welcome-back still wins', () => {
