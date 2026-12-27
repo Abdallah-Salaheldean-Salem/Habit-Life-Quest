@@ -393,7 +393,7 @@ export function getMockSaveData(dateStr: string): {
   ): Quest => ({ id, title, stat, difficulty, type, target, active: true, createdAt, tier, description });
 
   const quests: Quest[] = [
-    // Season 1 opening build — seeded as already mastered (31 days), so their
+    // Stage 1 opening build — seeded as already mastered (31 days), so their
     // branches have revealed Tier II.
     mk('mock_sleep', 'Sleep 7–8h, fixed wake', 'body', 'normal', 'daily', 1, 1, 'Fixed wake time first — it anchors everything. Daylight within 30 min of waking, no caffeine after 2 PM. Unlock: 30 days within ±30 min.'),
     mk('mock_read', 'Read 10 pages', 'mind', 'easy', 'daily', 1, 1, 'Start the Reading Ladder (Atomic Habits first). ~15 min. Never zero — one page on a bad day. Unlock: 30 days.'),

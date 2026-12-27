@@ -2180,8 +2180,8 @@ export default function App() {
     showToast(`Added to your ${phase === 'dawn' ? 'Dawn Ritual' : 'Campfire'}.`);
   };
 
-  // Load a whole season's three nodes at once (skipping any already active).
-  const handleLoadSeason = (
+  // Load a ready-made set of quests at once (a plan stage or the Minimum Viable Day), skipping any already active.
+  const handleLoadSet = (
     drafts: Omit<Quest, 'id' | 'createdAt' | 'active'>[],
     label: string,
   ) => {
@@ -4310,7 +4310,7 @@ export default function App() {
               {questViewMode === 'tree' ? (
                 <TaskSkillTree
                   onAddQuest={handleAddQuest}
-                  onLoadSeason={handleLoadSeason}
+                  onLoadSet={handleLoadSet}
                   masteredTitles={masteredTitles}
                   activeTitles={activeTitles}
                 />

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Swords, Lock, Check, Sunrise } from 'lucide-react';
+import { ChevronDown, ChevronRight, Flag, Lock, Check, Sunrise } from 'lucide-react';
 import { StatType, STATS, QuestDraft } from '../types';
 
 import { NODES, NodeData, TIER_LABEL, TIER_NAME, BRANCH_ORDER, TIERS } from '../data/lifeTree';
@@ -71,7 +71,7 @@ const MVD_QUESTS: QuestDraft[] = [
   },
 ];
 
-function MvdLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], label: string) => void }) {
+function MvdLoadout({ onLoadSet }: { onLoadSet: (drafts: QuestDraft[], label: string) => void }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -97,7 +97,7 @@ function MvdLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], lab
         </button>
         <button
           type="button"
-          onClick={() => onLoadSeason(MVD_QUESTS, 'Minimum Viable Day')}
+          onClick={() => onLoadSet(MVD_QUESTS, 'Minimum Viable Day')}
           className="shrink-0 w-full sm:w-auto bg-gradient-to-r from-[#aa7c11] to-[#d4af37] hover:from-[#d4af37] hover:to-[#f3e5ab] text-[#050510] font-mono text-[9px] font-bold uppercase tracking-wider py-2 sm:py-1.5 px-3 rounded cursor-pointer transition-all"
         >
           Load the day
@@ -143,42 +143,44 @@ function MvdLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], lab
   );
 }
 
-// SEASON LOADOUT — the v2 24-month schedule (Part 7).
-// Three active nodes per season; each references exact node titles.
+// TWO-YEAR PLAN — the v2 24-month schedule (Part 7), in eight stages of
+// three months. Three quests per stage; each references exact node titles.
+// (Not a "season": nothing here is time-limited or expires.)
 // ---------------------------------------------------------
-interface Season {
+interface Stage {
   n: number;
   months: string;
   theme: string;
   titles: string[];
-  boss: string;
+  /** What finishing the stage looks like. */
+  milestone: string;
 }
 
-const SEASONS: Season[] = [
-  { n: 1, months: '1–3', theme: 'Foundation', titles: ['Sleep 7–8h, fixed wake', 'Read 10 pages', 'Track every expense'], boss: '30-day streak on all three (Iron Will)' },
-  { n: 2, months: '4–6', theme: 'Consistency', titles: ['Strength train', 'Stay under doomscroll limit', 'Set up automatic saving'], boss: 'First month you saved without thinking' },
-  { n: 3, months: '7–9', theme: 'Capability', titles: ['Learn ONE skill, daily practice', 'Cook own meals, protein first', '5-minute journal'], boss: 'Build one small thing with the skill' },
-  { n: 4, months: '10–12', theme: 'Capability', titles: ['Deep work 2h', 'Run 5K nonstop', 'Add one network contact'], boss: 'Run the 5K · annual review · 12 books' },
-  { n: 5, months: '13–15', theme: 'Compounding', titles: ['Ship something with the skill', 'First payment from a stranger', 'Pick ONE creative outlet'], boss: 'First payment from a stranger' },
-  { n: 6, months: '16–18', theme: 'Compounding', titles: ['6-month emergency fund', 'Hit a strength standard', 'Publish 6 technical articles'], boss: '6 months of expenses banked' },
-  { n: 7, months: '19–21', theme: 'Leverage', titles: ['Invest monthly ×3', 'Pass a language / qualifying test', 'Finish one project'], boss: 'Certificate in hand' },
-  { n: 8, months: '22–24', theme: 'Leverage', titles: ['Teach it — course/workshop/mentee', 'Run one full application cycle', 'Test yourself publicly'], boss: 'Second annual review — Capstones assessed' },
+const STAGES: Stage[] = [
+  { n: 1, months: '1–3', theme: 'Foundation', titles: ['Sleep 7–8h, fixed wake', 'Read 10 pages', 'Track every expense'], milestone: '30-day streak on all three (Iron Will)' },
+  { n: 2, months: '4–6', theme: 'Consistency', titles: ['Strength train', 'Stay under doomscroll limit', 'Set up automatic saving'], milestone: 'First month you saved without thinking' },
+  { n: 3, months: '7–9', theme: 'Capability', titles: ['Learn ONE skill, daily practice', 'Cook own meals, protein first', '5-minute journal'], milestone: 'Build one small thing with the skill' },
+  { n: 4, months: '10–12', theme: 'Capability', titles: ['Deep work 2h', 'Run 5K nonstop', 'Add one network contact'], milestone: 'Run the 5K · annual review · 12 books' },
+  { n: 5, months: '13–15', theme: 'Compounding', titles: ['Ship something with the skill', 'First payment from a stranger', 'Pick ONE creative outlet'], milestone: 'First payment from a stranger' },
+  { n: 6, months: '16–18', theme: 'Compounding', titles: ['6-month emergency fund', 'Hit a strength standard', 'Publish 6 technical articles'], milestone: '6 months of expenses banked' },
+  { n: 7, months: '19–21', theme: 'Leverage', titles: ['Invest monthly ×3', 'Pass a language / qualifying test', 'Finish one project'], milestone: 'Certificate in hand' },
+  { n: 8, months: '22–24', theme: 'Leverage', titles: ['Teach it — course/workshop/mentee', 'Run one full application cycle', 'Test yourself publicly'], milestone: 'Second annual review — Capstones assessed' },
 ];
 
 const NODE_BY_TITLE = new Map(NODES.map((n) => [n.title, n]));
 
-function seasonDrafts(season: Season): QuestDraft[] {
-  return season.titles
+function stageDrafts(stage: Stage): QuestDraft[] {
+  return stage.titles
     .map((t) => NODE_BY_TITLE.get(t))
     .filter((n): n is NodeData => Boolean(n))
     .map(nodeToDraft);
 }
 
-function SeasonLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], label: string) => void }) {
+function TwoYearPlan({ onLoadSet }: { onLoadSet: (drafts: QuestDraft[], label: string) => void }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div data-tour="season" className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
+    <div data-tour="plan" className="mb-6 border border-[#d4af37]/20 rounded-lg bg-[#1a1a2e]/40">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 p-3">
         <button
           type="button"
@@ -191,30 +193,30 @@ function SeasonLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], 
             <ChevronRight className="w-4 h-4 text-[#d4af37] shrink-0" />
           )}
           <span className="font-serif text-sm font-bold text-[#d4af37] uppercase tracking-wider">
-            Season Loadout
+            Two-year plan
           </span>
           <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wider truncate hidden lg:inline">
-            the 24-month schedule · 3 nodes each
+            8 stages of 3 months · 3 quests each
           </span>
         </button>
         <button
           type="button"
-          onClick={() => onLoadSeason(seasonDrafts(SEASONS[0]), 'Season 1')}
+          onClick={() => onLoadSet(stageDrafts(STAGES[0]), 'Stage 1')}
           className="shrink-0 w-full sm:w-auto bg-gradient-to-r from-[#aa7c11] to-[#d4af37] hover:from-[#d4af37] hover:to-[#f3e5ab] text-[#050510] font-mono text-[9px] font-bold uppercase tracking-wider py-2 sm:py-1.5 px-3 rounded cursor-pointer transition-all"
         >
-          Start Season 1
+          Start stage 1
         </button>
       </div>
 
       {open && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-3 pt-0">
-          {SEASONS.map((s) => (
+          {STAGES.map((s) => (
             <div key={s.n} className="bg-[#15152a] border border-white/5 rounded-lg p-3 flex flex-col">
-              <div className="flex items-baseline justify-between mb-2">
-                <span className="font-serif text-xs font-bold text-[#d4af37] uppercase tracking-wider">
-                  Season {s.n}
+              <div className="mb-2">
+                <span className="block font-serif text-xs font-bold text-[#d4af37] uppercase tracking-wider">
+                  Stage {s.n} · {s.theme}
                 </span>
-                <span className="font-mono text-[8px] text-slate-500 uppercase">Mo {s.months}</span>
+                <span className="block mt-0.5 font-mono text-[8px] text-slate-500 uppercase">Months {s.months}</span>
               </div>
               <ul className="space-y-1.5 flex-1">
                 {s.titles.map((title) => {
@@ -223,18 +225,18 @@ function SeasonLoadout({ onLoadSeason }: { onLoadSeason: (drafts: QuestDraft[], 
                   return (
                     <li key={title} className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                      <span className="font-sans text-[10px] text-slate-300 leading-tight">{title}</span>
+                      <span className="min-w-0 break-words font-sans text-[10px] text-slate-300 leading-tight">{title}</span>
                     </li>
                   );
                 })}
               </ul>
               <div className="flex items-start gap-1.5 mt-2.5 pt-2 border-t border-white/5">
-                <Swords className="w-3 h-3 text-slate-500 shrink-0 mt-px" />
-                <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wide leading-snug">{s.boss}</span>
+                <Flag className="w-3 h-3 text-slate-500 shrink-0 mt-px" aria-label="Milestone" />
+                <span className="font-mono text-[8px] text-slate-500 uppercase tracking-wide leading-snug">{s.milestone}</span>
               </div>
               <button
                 type="button"
-                onClick={() => onLoadSeason(seasonDrafts(s), `Season ${s.n}`)}
+                onClick={() => onLoadSet(stageDrafts(s), `Stage ${s.n}`)}
                 className="mt-2.5 w-full border border-[#d4af37]/30 hover:border-[#d4af37]/60 hover:bg-[#d4af37]/10 text-[#d4af37] font-mono text-[9px] font-bold uppercase tracking-wider py-1.5 rounded cursor-pointer transition-all"
               >
                 Load these 3
@@ -557,22 +559,22 @@ function BranchTrees({
 
 export default function TaskSkillTree({
   onAddQuest,
-  onLoadSeason,
+  onLoadSet,
   masteredTitles,
   activeTitles,
 }: {
   onAddQuest: (q: QuestDraft) => void;
-  onLoadSeason: (drafts: QuestDraft[], label: string) => void;
+  onLoadSet: (drafts: QuestDraft[], label: string) => void;
   masteredTitles: Set<string>;
   activeTitles: Set<string>;
 }) {
   return (
     <div>
       {/* Minimum Viable Day — the daily-rhythm loadout */}
-      <MvdLoadout onLoadSeason={onLoadSeason} />
+      <MvdLoadout onLoadSet={onLoadSet} />
 
-      {/* Season loadout — the 24-month schedule */}
-      <SeasonLoadout onLoadSeason={onLoadSeason} />
+      {/* Two-year plan: eight stages of three quests */}
+      <TwoYearPlan onLoadSet={onLoadSet} />
 
       {/* Rules hint */}
       <p className="font-mono text-[9px] text-slate-500 leading-relaxed text-center px-2 mb-5">
