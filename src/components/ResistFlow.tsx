@@ -192,9 +192,9 @@ export default function ResistFlow({
                 aria-label="Name of the shadow"
                 className="mx-auto mt-3 w-full max-w-xs rounded-lg border border-white/10 bg-[#0d0d1c] px-3 py-2 text-center text-sm outline-none focus:border-fuchsia-500/60" />
             )}
-            {adding && <FormStrip value={newScene} onChange={setNewScene} compact onPoint={setPointedScene} className="mx-auto mt-3 w-full max-w-md lg:max-w-none" />}
+            {adding && <FormStrip value={newScene} onChange={setNewScene} compact phoneGrid onPoint={setPointedScene} className="mx-auto mt-3 w-full max-w-md lg:max-w-none" />}
           </>,
-          foe(record?.strength ?? 1, 'mx-auto mt-3 w-40 sm:w-48' + BIG),
+          foe(record?.strength ?? 1, 'hidden lg:block mx-auto mt-3 w-40 sm:w-48' + BIG),
           <>
             <p className="mt-1 text-center font-serif text-[15px] lg:mt-5">How strong is it right now?</p>
             <div className="mt-2">{levels(before, setBefore, 'Urge strength')}</div>
@@ -215,11 +215,12 @@ export default function ResistFlow({
             </p>
             {bar(hp)}
           </>,
-          <div className="relative mx-auto mt-3 w-full max-w-sm lg:mt-0 lg:aspect-[3/4] lg:h-full lg:max-h-[560px] lg:w-auto lg:max-w-none">
-              {foe(hp, 'w-full lg:h-full', { animate: true, title: shadow.name })}
-              <div className="absolute bottom-3 left-1/2 flex h-16 w-16 -translate-x-1/2 items-center justify-center sm:h-20 sm:w-20" aria-live="polite">
-                <div className="absolute inset-0 rounded-full border border-emerald-300/70 bg-black/50" style={{ transform: `scale(${inhale ? 1 : 0.6})`, transition: 'transform 5s ease-in-out' }} />
-                <span className="relative text-center font-mono text-[9px] font-bold uppercase leading-tight tracking-widest text-emerald-200">Breathe<br />{inhale ? 'in' : 'out'}</span>
+          <div className="relative mx-auto mt-3 w-fit lg:mt-0 lg:aspect-[3/4] lg:h-full lg:max-h-[560px] lg:w-auto">
+              {foe(hp, 'h-[min(40vh,380px)] w-auto lg:h-full', { animate: true, title: shadow.name })}
+              {/* Phones: the breathing guide is the centre of the screen, over the art. PC: a badge at its foot. */}
+              <div className="absolute inset-0 m-auto flex h-36 w-36 items-center justify-center lg:inset-auto lg:bottom-3 lg:left-1/2 lg:m-0 lg:h-20 lg:w-20 lg:-translate-x-1/2" aria-live="polite">
+                <div className="absolute inset-0 rounded-full border-2 border-emerald-300/80 bg-black/55 lg:border" style={{ transform: `scale(${inhale ? 1 : 0.6})`, transition: 'transform 5s ease-in-out' }} />
+                <span className="relative text-center font-mono text-[13px] font-bold uppercase leading-tight tracking-widest text-emerald-200 lg:text-[9px]">Breathe<br />{inhale ? 'in' : 'out'}</span>
               </div>
               <ClassHero cls={userClass} look={heroLook} tiers={tiers} gear={gear} bust backdrop={false} className="absolute bottom-3 left-3 h-10 w-10 rounded-full border border-[#d4af37]/50 bg-[#0c0c1b]" title="Your hero" />
           </div>,
